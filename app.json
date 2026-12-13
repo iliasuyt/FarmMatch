@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "FarmMatch",
+    "slug": "farmmatch",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "farmmatch",
+    "platforms": ["android", "ios"],
+    "plugins": ["expo-router"]
+  }
+}
