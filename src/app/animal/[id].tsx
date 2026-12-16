@@ -13,7 +13,7 @@ import { currentOwner } from '../../data/mockAnimals';
 
 export default function AnimalDetailsScreen() {
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
   const { animals, unreviewedAnimals, reviewAnimal } = useFarmMatch();
   const animal = animals.find((item) =>
     item.id === id && (item.status === 'active' || item.ownerId === currentOwner.ownerId)
@@ -21,7 +21,7 @@ export default function AnimalDetailsScreen() {
 
   function review(action: 'like' | 'skip') {
     reviewAnimal(id, action);
-    if (router.canGoBack()) {
+    if (from === 'discover' && router.canGoBack()) {
       router.back();
     } else {
       router.replace('/');

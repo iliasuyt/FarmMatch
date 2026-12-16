@@ -132,6 +132,9 @@ export function FarmMatchProvider({ children }: { children: ReactNode }) {
   }
 
   function updateAnimal(id: string, input: AnimalInput) {
+    if (!session?.data.ownAnimals.some((animal) => animal.id === id && animal.ownerId === currentOwner.ownerId)) {
+      return;
+    }
     changeData((data) => ({
       ...data,
       ownAnimals: data.ownAnimals.map((animal) =>

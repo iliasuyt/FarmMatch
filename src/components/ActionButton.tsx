@@ -4,15 +4,17 @@ import { colors, radius, spacing } from '../constants/theme';
 
 type ActionButtonProps = {
   label: string;
+  accessibilityLabel?: string;
   onPress: () => void;
   secondary?: boolean;
   disabled?: boolean;
 };
 
-export default function ActionButton({ label, onPress, secondary, disabled }: ActionButtonProps) {
+export default function ActionButton({ label, accessibilityLabel, onPress, secondary, disabled }: ActionButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

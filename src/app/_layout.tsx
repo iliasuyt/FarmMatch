@@ -36,6 +36,8 @@ export default function RootLayout() {
       }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="animal/[id]" options={{ title: 'Dierdetails', headerLeft: () => <BackButton fallback="/" /> }} />
+        <Stack.Screen name="animal/add" options={{ title: 'Dier toevoegen', headerLeft: () => <BackButton fallback="/my-animals" /> }} />
+        <Stack.Screen name="animal/edit/[id]" options={{ title: 'Dier bewerken', headerLeft: () => <BackButton fallback="/my-animals" /> }} />
         <Stack.Screen name="filters" options={{ title: 'Filters', headerLeft: () => <BackButton fallback="/" /> }} />
       </Stack>
     </FarmMatchProvider>

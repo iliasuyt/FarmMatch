@@ -59,7 +59,7 @@ export default function DiscoverScreen() {
             <DiscoverAction
               label="Dierdetails openen"
               icon={{ android: 'info', ios: 'info.circle' }}
-              onPress={() => router.push({ pathname: '/animal/[id]', params: { id: animal.id } })}
+              onPress={() => router.push({ pathname: '/animal/[id]', params: { id: animal.id, from: 'discover' } })}
             />
             <DiscoverAction
               label="Interesse tonen"
