@@ -16,7 +16,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/matches")
 class MatchController {
-    record Match(String id, String farmName, String animalName, String photo, String lastMessage,
+    record Match(String id, String farmName, String animalName, String photo, String coverPhotoId, String lastMessage,
                  OffsetDateTime lastActivity, long unread) {}
     record Message(long id, String senderId, String body, OffsetDateTime sentAt) {}
     record Draft(@NotBlank @Size(max = 1000) String body) {}
@@ -24,6 +24,8 @@ class MatchController {
 
     private static final String MATCHES = """
         SELECT m.id, u.farm_name, a.name AS animal_name, a.photo, msg.body AS last_message,
+               (SELECT p.id FROM animal_photos p WHERE p.animal_id = a.id AND a.status = 'active'
+                ORDER BY p.photo_position FETCH FIRST 1 ROW ONLY) AS cover_photo_id,
                COALESCE(msg.sent_at, m.created_at) AS last_activity,
                (SELECT COUNT(*) FROM messages unread
                 WHERE unread.match_id = m.id AND unread.sender_id <> :user AND unread.read_at IS NULL) AS unread

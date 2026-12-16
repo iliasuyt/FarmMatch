@@ -33,5 +33,6 @@ Thumbs.db
 # Local Spring Boot build and H2 data
 /backend/target/
 /backend/data/
+/data/
 *.mv.db
 *.trace.db

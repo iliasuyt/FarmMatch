@@ -1,13 +1,21 @@
 package be.farmmatch;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.Valid;
+import jakarta.validation.Validator;
 import jakarta.validation.constraints.*;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -20,7 +28,11 @@ class AnimalController {
     record Animal(String id, String ownerId, String name, String breed, String sex, BigDecimal age,
                   BigDecimal weight, BigDecimal milkYield, String health, boolean vaccinated, String father,
                   String mother, String description, String photo, String purpose, String status,
-                  String farmName, String location, String region) {}
+                  String farmName, String location, String region, @JsonIgnore String photoRefs) {
+        public List<String> getPhotoIds() {
+            return photoRefs == null ? List.of() : List.of(photoRefs.split(","));
+        }
+    }
 
     record AnimalInput(
         @NotBlank @Size(max = 70) String name,
@@ -42,13 +54,21 @@ class AnimalController {
     record AnimalStats(long receivedInterests, long newMatchesThisMonth) {}
 
     private static final String ANIMALS = """
-        SELECT a.*, u.farm_name, u.location, u.region
+        SELECT a.*, u.farm_name, u.location, u.region,
+               (SELECT LISTAGG(p.id, ',') WITHIN GROUP (ORDER BY p.photo_position)
+                FROM animal_photos p WHERE p.animal_id = a.id) AS photo_refs
         FROM animals a JOIN accounts u ON a.owner_id = u.id
         """;
     private final JdbcClient db;
+    private final AnimalPhotoStore photos;
+    private final JsonMapper json;
+    private final Validator validator;
 
-    AnimalController(JdbcClient db) {
+    AnimalController(JdbcClient db, AnimalPhotoStore photos, JsonMapper json, Validator validator) {
         this.db = db;
+        this.photos = photos;
+        this.json = json;
+        this.validator = validator;
     }
 
     @GetMapping
@@ -91,40 +111,96 @@ class AnimalController {
         return visibleAnimal(id, user.getName());
     }
 
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     Animal create(Principal user, @Valid @RequestBody AnimalInput animal) {
         String id = UUID.randomUUID().toString();
+        insertAnimal(id, user.getName(), animal);
+        return visibleAnimal(id, user.getName());
+    }
+
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    Animal createWithPhotos(Principal user, @RequestParam("animal") String input,
+                            @RequestParam(defaultValue = "") String photoOrder,
+                            @RequestParam(required = false) String creationKey,
+                            @RequestPart(name = "photos", required = false) List<MultipartFile> uploads) {
+        String owner = user.getName();
+        AnimalInput animal = photoInput(input);
+        String id = UUID.randomUUID().toString();
+        if (creationKey != null) {
+            if (!creationKey.matches("[a-z0-9-]{1,60}")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "De aanvraagcode is ongeldig.");
+            }
+            // The same create request can be retried if the first response was lost.
+            id = UUID.nameUUIDFromBytes((owner + ":" + creationKey).getBytes(StandardCharsets.UTF_8)).toString();
+        }
+        String animalId = id;
+        try {
+            photos.save(animalId, photoOrder, uploads == null ? List.of() : uploads,
+                () -> insertAnimal(animalId, owner, animal));
+        } catch (DuplicateKeyException error) {
+            Animal previous = visibleAnimal(animalId, owner);
+            if (!previous.ownerId().equals(owner)) throw missing();
+            return previous;
+        }
+        return visibleAnimal(animalId, owner);
+    }
+
+    private void insertAnimal(String id, String owner, AnimalInput animal) {
         db.sql("""
             INSERT INTO animals (name, breed, sex, age, weight, milk_yield, health, vaccinated, father, mother,
                 description, photo, purpose, status, id, owner_id)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """).params(parameters(animal, id, user.getName())).update();
+            """).params(parameters(animal, id, owner)).update();
+    }
+
+    @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    Animal update(Principal user, @PathVariable String id, @Valid @RequestBody AnimalInput animal) {
+        updateAnimal(id, user.getName(), animal);
         return visibleAnimal(id, user.getName());
     }
 
-    @PutMapping("/{id}")
-    Animal update(Principal user, @PathVariable String id, @Valid @RequestBody AnimalInput animal) {
+    @PutMapping(path = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    Animal updateWithPhotos(Principal user, @PathVariable String id, @RequestParam("animal") String input,
+                            @RequestParam(defaultValue = "") String photoOrder,
+                            @RequestPart(name = "photos", required = false) List<MultipartFile> uploads) {
+        String owner = user.getName();
+        AnimalInput animal = photoInput(input);
+        photos.save(id, photoOrder, uploads == null ? List.of() : uploads, () -> updateAnimal(id, owner, animal));
+        return visibleAnimal(id, owner);
+    }
+
+    private AnimalInput photoInput(String input) {
+        try {
+            AnimalInput animal = json.readValue(input, AnimalInput.class);
+            if (animal != null && validator.validate(animal).isEmpty()) return animal;
+        } catch (JacksonException ignored) {
+            // Report the same validation message for invalid form fields and malformed JSON.
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Controleer of alle verplichte velden correct zijn ingevuld.");
+    }
+
+    private void updateAnimal(String id, String owner, AnimalInput animal) {
         int changed = db.sql("""
             UPDATE animals SET name = ?, breed = ?, sex = ?, age = ?, weight = ?, milk_yield = ?,
                 health = ?, vaccinated = ?, father = ?, mother = ?, description = ?, photo = ?, purpose = ?, status = ?
             WHERE id = ? AND owner_id = ? AND status <> 'deleted'
-            """).params(parameters(animal, id, user.getName())).update();
+            """).params(parameters(animal, id, owner)).update();
         if (changed == 0) {
             throw missing();
         }
-        return visibleAnimal(id, user.getName());
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void remove(Principal user, @PathVariable String id) {
-        // Keep the animal reference for existing matches, but remove it from listings.
-        int changed = db.sql("UPDATE animals SET status = 'deleted' WHERE id = :id AND owner_id = :owner AND status <> 'deleted'")
-            .param("id", id).param("owner", user.getName()).update();
-        if (changed == 0) {
-            throw missing();
-        }
+        photos.save(id, "", List.of(), () -> {
+            // Keep the animal reference for existing matches, but remove it from listings.
+            int changed = db.sql("UPDATE animals SET status = 'deleted' WHERE id = :id AND owner_id = :owner AND status <> 'deleted'")
+                .param("id", id).param("owner", user.getName()).update();
+            if (changed == 0) throw missing();
+        });
     }
 
     private Animal visibleAnimal(String id, String ownerId) {
