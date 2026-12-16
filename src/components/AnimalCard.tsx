@@ -18,8 +18,8 @@ export default function AnimalCard({ animal }: { animal: Animal }) {
 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.large, overflow: 'hidden', backgroundColor: colors.primary },
-  image: { width: '100%', aspectRatio: 1.12, backgroundColor: colors.accent },
-  info: { gap: spacing.small, padding: spacing.large },
+  image: { width: '100%', aspectRatio: 640 / 587, maxHeight: 340, backgroundColor: colors.accent },
+  info: { gap: spacing.small, padding: spacing.medium },
   name: { color: colors.surface, fontSize: 28, fontWeight: '700' },
   subtitle: { color: colors.accent, fontSize: 15, lineHeight: 21 },
 });

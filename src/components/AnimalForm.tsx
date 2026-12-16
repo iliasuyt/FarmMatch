@@ -5,7 +5,7 @@ import { colors, radius, spacing } from '../constants/theme';
 import { animalPhotos, breeds, purposeDescriptions, purposes, sexes } from '../data/animalOptions';
 import { parseAnimalNumber } from '../data/animalRules';
 import { errorMessage } from '../services/api';
-import type { Animal, AnimalInput } from '../types/animal';
+import type { Animal, AnimalInput, Breed } from '../types/animal';
 import ActionButton from './ActionButton';
 import AnimalImage from './AnimalImage';
 import ChoiceChip from './ChoiceChip';
@@ -36,6 +36,17 @@ export default function AnimalForm({ animal, onSave }: AnimalFormProps) {
   });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [pickedPhoto, setPickedPhoto] = useState(Boolean(animal));
+  const selectedPhoto = animalPhotos.find((photo) => photo.id === values.photo) ?? animalPhotos[0];
+
+  function chooseBreed(breed: Breed) {
+    const defaultPhoto = animalPhotos.find((photo) => photo.label === breed);
+    setValues({
+      ...values,
+      breed,
+      photo: pickedPhoto ? values.photo : (defaultPhoto?.id ?? values.photo),
+    });
+  }
 
   async function save() {
     if (saving) {
@@ -94,7 +105,7 @@ export default function AnimalForm({ animal, onSave }: AnimalFormProps) {
         <Text style={styles.label}>Ras *</Text>
         <View style={styles.choices}>
           {breeds.map((breed) => (
-            <ChoiceChip key={breed} label={breed} selected={values.breed === breed} onPress={() => setValues({ ...values, breed })} />
+            <ChoiceChip key={breed} label={breed} selected={values.breed === breed} onPress={() => chooseBreed(breed)} />
           ))}
         </View>
         <Text style={styles.label}>Geslacht *</Text>
@@ -150,14 +161,17 @@ export default function AnimalForm({ animal, onSave }: AnimalFormProps) {
       </View>
       <View style={styles.section}>
         <Text accessibilityRole="header" style={styles.title}>Afbeelding</Text>
-        <AnimalImage photo={values.photo} style={styles.preview} label="Gekozen rundillustratie" />
+        <AnimalImage photo={values.photo} style={styles.preview} label={`Gekozen illustratie: ${selectedPhoto.label}`} />
         <View style={styles.choices}>
           {animalPhotos.map((photo) => (
             <ChoiceChip
               key={photo.id}
               label={`Afbeelding ${photo.label}`}
               selected={values.photo === photo.id}
-              onPress={() => setValues({ ...values, photo: photo.id })}
+              onPress={() => {
+                setPickedPhoto(true);
+                setValues({ ...values, photo: photo.id });
+              }}
             />
           ))}
         </View>
@@ -202,7 +216,10 @@ const styles = StyleSheet.create({
     minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.small,
   },
   switchLabel: { color: colors.primary, fontSize: 15, fontWeight: '700', flexShrink: 1 },
-  preview: { width: '100%', aspectRatio: 1.65, borderRadius: radius.small, backgroundColor: colors.accent },
+  preview: {
+    alignSelf: 'center', width: '100%', maxWidth: 216, height: 140,
+    borderRadius: radius.small, backgroundColor: colors.accent, overlayColor: colors.surface,
+  },
   error: {
     color: colors.primary, fontSize: 16, fontWeight: '700', backgroundColor: colors.accent,
     borderRadius: radius.small, padding: spacing.medium,

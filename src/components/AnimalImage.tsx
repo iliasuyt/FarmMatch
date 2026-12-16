@@ -15,7 +15,7 @@ export default function AnimalImage({ photo, style, label }: AnimalImageProps) {
     <Image
       source={image.source}
       style={style}
-      resizeMode="cover"
+      resizeMode="contain"
       accessible={Boolean(label)}
       accessibilityLabel={label}
     />

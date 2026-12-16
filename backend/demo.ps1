@@ -16,18 +16,18 @@ function Send-DemoJson($path, $body, $headers = @{}) {
 
 foreach ($account in $accounts) {
     $profile = @{
-        email = $account.email; name = $account.name; farmName = "Hoeve $($account.name) $run"
+        email = $account.email; name = $account.name; farmName = "Hoeve $($account.name)"
         location = $account.location; region = 'Vlaams-Brabant'; searchRegion = $null
     }
     Send-DemoJson '/auth/register' @{ profile = $profile; password = $demoPassword } | Out-Null
     $session = Send-DemoJson '/auth/login' @{ email = $account.email; password = $demoPassword }
     $headers = @{ Authorization = "Bearer $($session.token)" }
     Send-DemoJson '/animals' @{
-        name = "$($account.animal) $run"; breed = $account.breed; sex = $account.sex
+        name = $account.animal; breed = $account.breed; sex = $account.sex
         age = 3; weight = 720; health = 'Goed'; vaccinated = $true; photo = $account.photo
         purpose = 'Fokkerij'; status = 'active'; description = 'Fictief dier voor de lokale FarmMatch-demonstratie.'
     } $headers | Out-Null
     Invoke-RestMethod -Uri "$api/auth/logout" -Method Post -Headers $headers | Out-Null
-    Write-Output "$($account.name)  $($account.email)  $($account.animal) $run"
+    Write-Output "$($account.name)  $($account.email)  $($account.animal)"
 }
 Write-Output "Tijdelijk wachtwoord voor beide fictieve accounts: $demoPassword"
