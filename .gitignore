@@ -29,3 +29,9 @@ expo-env.d.ts
 .DS_Store
 Thumbs.db
 *.tmp
+
+# Local Spring Boot build and H2 data
+/backend/target/
+/backend/data/
+*.mv.db
+*.trace.db
