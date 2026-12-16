@@ -1,199 +1,114 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert } from 'react-native';
 
-import { colors, radius, spacing } from '../constants/theme';
 import { defaultFilters } from '../data/animalOptions';
-import { getUnreviewedAnimals } from '../data/animalRules';
-import { currentOwner, initialOwnAnimals, mockAnimals } from '../data/mockAnimals';
-import { loadFarmMatch, saveFarmMatch, type FarmMatchData } from '../services/storageService';
+import { errorMessage } from '../services/api';
+import { loadFilters, saveFilters } from '../services/storageService';
 import type { Animal, AnimalFilters, AnimalInput, PublicationStatus } from '../types/animal';
+import { useAuth } from './AuthContext';
 
-type FarmMatchContextValue = FarmMatchData & {
-  animals: Animal[];
+type FarmMatchContextValue = {
+  ownAnimals: Animal[];
   unreviewedAnimals: Animal[];
+  filters: AnimalFilters;
+  loading: boolean;
+  loadError: string;
+  reload: () => void;
   ownStatus: PublicationStatus;
   setOwnStatus: (status: PublicationStatus) => void;
-  reviewAnimal: (id: string, action: 'like' | 'skip') => void;
+  reviewAnimal: (id: string, action: 'like' | 'skip') => Promise<void>;
   applyFilters: (filters: AnimalFilters) => void;
-  addAnimal: (input: AnimalInput) => void;
-  updateAnimal: (id: string, input: AnimalInput) => void;
-  removeAnimal: (id: string) => void;
-};
-
-type Session = {
-  data: FarmMatchData;
-  changed: boolean;
+  addAnimal: (input: AnimalInput) => Promise<void>;
+  updateAnimal: (id: string, input: AnimalInput) => Promise<void>;
+  removeAnimal: (id: string) => Promise<void>;
 };
 
 const FarmMatchContext = createContext<FarmMatchContextValue | null>(null);
 
-const initialData: FarmMatchData = {
-  ownAnimals: initialOwnAnimals,
-  filters: defaultFilters,
-  likedIds: [],
-  skippedIds: [],
-};
-
 export function FarmMatchProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [loadError, setLoadError] = useState(false);
-  const [loadAttempt, setLoadAttempt] = useState(0);
-  const [saveAttempt, setSaveAttempt] = useState(0);
+  const { user, request } = useAuth();
+  const [ownAnimals, setOwnAnimals] = useState<Animal[]>([]);
+  const [unreviewedAnimals, setUnreviewedAnimals] = useState<Animal[]>([]);
+  const [filters, setFilters] = useState({ ...defaultFilters, region: user?.searchRegion ?? null });
+  const [filtersLoaded, setFiltersLoaded] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [ownStatus, setOwnStatus] = useState<PublicationStatus>('active');
+  const userId = user?.id;
 
   useEffect(() => {
+    if (!userId) return;
     let active = true;
-
-    async function load() {
-      try {
-        const data = await loadFarmMatch();
-        if (active) {
-          setSession({ data: data ?? initialData, changed: false });
-        }
-      } catch {
-        if (active) {
-          setLoadError(true);
-        }
-      }
-    }
-
-    void load();
+    loadFilters(userId).then((saved) => {
+      if (active && saved) setFilters(saved);
+    }).catch(() => {
+      if (active) Alert.alert('Zoekfilters', 'Je lokale zoekfilters konden niet worden geladen.');
+    }).finally(() => {
+      if (active) setFiltersLoaded(true);
+    });
     return () => { active = false; };
-  }, [loadAttempt]);
+  }, [userId]);
 
   useEffect(() => {
-    if (!session?.changed) {
-      return;
-    }
+    if (!userId) return;
     let active = true;
-    const data = session.data;
+    setLoading(true);
+    setLoadError('');
 
-    async function save() {
-      try {
-        await saveFarmMatch(data);
-      } catch {
+    Promise.all([request<Animal[]>('/animals'), request<Animal[]>('/animals/mine')])
+      .then(([discover, own]) => {
         if (active) {
-          Alert.alert('Opslaan mislukt', 'Je wijzigingen staan nog in de app. Probeer opnieuw vóór je de app afsluit.', [
-            { text: 'Sluiten', style: 'cancel' },
-            { text: 'Opnieuw proberen', onPress: () => setSaveAttempt((attempt) => attempt + 1) },
-          ]);
+          setUnreviewedAnimals(discover);
+          setOwnAnimals(own);
         }
-      }
-    }
-
-    void save();
+      })
+      .catch((error) => { if (active) setLoadError(errorMessage(error)); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [session, saveAttempt]);
+  }, [request, userId, attempt]);
 
-  function changeData(update: (data: FarmMatchData) => FarmMatchData) {
-    setSession((current) => {
-      if (!current) {
-        return current;
-      }
-      const data = update(current.data);
-      return data === current.data ? current : { data, changed: true };
-    });
-  }
-
-  function reviewAnimal(id: string, action: 'like' | 'skip') {
-    changeData((data) => {
-      const animal = mockAnimals.find((candidate) => candidate.id === id);
-      if (
-        !animal || animal.ownerId === currentOwner.ownerId || animal.status !== 'active'
-        || data.likedIds.includes(id) || data.skippedIds.includes(id)
-      ) {
-        return data;
-      }
-      if (action === 'like') {
-        return { ...data, likedIds: [...data.likedIds, id] };
-      }
-      return { ...data, skippedIds: [...data.skippedIds, id] };
-    });
-  }
-
-  function applyFilters(filters: AnimalFilters) {
-    changeData((data) => ({ ...data, filters }));
-  }
-
-  function addAnimal(input: AnimalInput) {
-    const timestamp = Date.now();
-    changeData((data) => {
-      let suffix = 0;
-      let id = `own-${timestamp}-${suffix}`;
-      while (data.ownAnimals.some((animal) => animal.id === id)) {
-        suffix += 1;
-        id = `own-${timestamp}-${suffix}`;
-      }
-      const animal = { ...input, ...currentOwner, id };
-      return { ...data, ownAnimals: [...data.ownAnimals, animal] };
-    });
-    setOwnStatus(input.status);
-  }
-
-  function updateAnimal(id: string, input: AnimalInput) {
-    if (!session?.data.ownAnimals.some((animal) => animal.id === id && animal.ownerId === currentOwner.ownerId)) {
-      return;
+  function applyFilters(next: AnimalFilters) {
+    setFilters(next);
+    if (userId) {
+      void saveFilters(userId, next).catch(() => {
+        Alert.alert('Zoekfilters', 'Je filters zijn toegepast. Lokaal bewaren is mislukt.');
+      });
     }
-    changeData((data) => ({
-      ...data,
-      ownAnimals: data.ownAnimals.map((animal) =>
-        animal.id === id && animal.ownerId === currentOwner.ownerId ? { ...animal, ...input } : animal
-      ),
-    }));
-    setOwnStatus(input.status);
   }
 
-  function removeAnimal(id: string) {
-    changeData((data) => ({
-      ...data,
-      ownAnimals: data.ownAnimals.filter((animal) => animal.id !== id || animal.ownerId !== currentOwner.ownerId),
-    }));
+  async function reviewAnimal(id: string, action: 'like' | 'skip') {
+    const result = await request<{ newMatch: boolean }>(`/animals/${encodeURIComponent(id)}/reviews`, {
+      method: 'POST', body: { action },
+    });
+    setUnreviewedAnimals((animals) => animals.filter((animal) => animal.id !== id));
+    if (result.newMatch) {
+      Alert.alert('Nieuwe match!', 'Bekijk je match op het tabblad Matches om een gesprek te starten.');
+    }
   }
 
-  if (!session) {
-    return (
-      <SafeAreaView style={styles.loading}>
-        {loadError ? (
-          <View style={styles.message}>
-            <Text style={styles.messageText}>Je FarmMatch-gegevens konden niet worden geladen.</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setLoadError(false);
-                setLoadAttempt((attempt) => attempt + 1);
-              }}
-              style={styles.retry}
-            >
-              <Text style={styles.retryText}>Opnieuw proberen</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <>
-            <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={styles.messageText}>FarmMatch laden…</Text>
-          </>
-        )}
-      </SafeAreaView>
-    );
+  async function addAnimal(input: AnimalInput) {
+    const animal = await request<Animal>('/animals', { method: 'POST', body: input });
+    setOwnAnimals((animals) => [...animals, animal]);
+    setOwnStatus(animal.status);
   }
 
-  const { data } = session;
-  const ownAnimals = data.ownAnimals.filter((animal) => animal.ownerId === currentOwner.ownerId);
+  async function updateAnimal(id: string, input: AnimalInput) {
+    const updated = await request<Animal>(`/animals/${encodeURIComponent(id)}`, { method: 'PUT', body: input });
+    setOwnAnimals((animals) => animals.map((animal) => animal.id === id ? updated : animal));
+    setOwnStatus(updated.status);
+  }
+
+  async function removeAnimal(id: string) {
+    await request<void>(`/animals/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    setOwnAnimals((animals) => animals.filter((animal) => animal.id !== id));
+  }
 
   return (
     <FarmMatchContext.Provider value={{
-      ...data,
-      ownAnimals,
-      animals: [...mockAnimals, ...ownAnimals],
-      unreviewedAnimals: getUnreviewedAnimals(mockAnimals, data.likedIds, data.skippedIds),
-      ownStatus,
-      setOwnStatus,
-      reviewAnimal,
-      applyFilters,
-      addAnimal,
-      updateAnimal,
-      removeAnimal,
+      ownAnimals, unreviewedAnimals, filters, loading: loading || !filtersLoaded, loadError,
+      reload: () => setAttempt((value) => value + 1), ownStatus, setOwnStatus,
+      reviewAnimal, applyFilters, addAnimal, updateAnimal, removeAnimal,
     }}>
       {children}
     </FarmMatchContext.Provider>
@@ -207,18 +122,3 @@ export function useFarmMatch() {
   }
   return context;
 }
-
-const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.medium,
-    padding: spacing.large,
-    backgroundColor: colors.background,
-  },
-  message: { alignItems: 'center', gap: spacing.medium },
-  messageText: { color: colors.primary, fontSize: 16, textAlign: 'center' },
-  retry: { backgroundColor: colors.primary, borderRadius: radius.small, padding: spacing.medium, minHeight: 48 },
-  retryText: { color: colors.surface, fontWeight: '700' },
-});

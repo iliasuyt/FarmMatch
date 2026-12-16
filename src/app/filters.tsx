@@ -5,14 +5,25 @@ import { StyleSheet, Text, View } from 'react-native';
 import ActionButton from '../components/ActionButton';
 import ChoiceChip from '../components/ChoiceChip';
 import InputField from '../components/InputField';
+import RequestStatus from '../components/RequestStatus';
 import ScreenContent from '../components/ScreenContent';
 import ScreenHeading from '../components/ScreenHeading';
 import { colors, radius, spacing } from '../constants/theme';
 import { useFarmMatch } from '../context/FarmMatchContext';
-import { breeds, defaultFilters, distances, purposeDescriptions, purposes, sexes } from '../data/animalOptions';
+import { breeds, defaultFilters, purposeDescriptions, purposes, regions, sexes } from '../data/animalOptions';
 import { filterAnimals, parseAnimalNumber } from '../data/animalRules';
 
 export default function FiltersScreen() {
+  const { loading, loadError, reload } = useFarmMatch();
+  if (loading || loadError) {
+    return <ScreenContent bottomSafeArea>
+      <RequestStatus loading={loading} error={loadError} onRetry={reload} />
+    </ScreenContent>;
+  }
+  return <FilterForm />;
+}
+
+function FilterForm() {
   const router = useRouter();
   const { filters, unreviewedAnimals, applyFilters } = useFarmMatch();
   const [draft, setDraft] = useState(filters);
@@ -78,11 +89,12 @@ export default function FiltersScreen() {
         {Boolean(problem) && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.help}>{problem}</Text>}
       </View>
       <View style={styles.section}>
-        <Text accessibilityRole="header" style={styles.title}>Maximale afstand</Text>
+        <Text accessibilityRole="header" style={styles.title}>Regio</Text>
+        <Text style={styles.help}>Filter op provincie of gewest van de hoeve.</Text>
         <View style={styles.choices}>
-          <ChoiceChip label="Alle afstanden" selected={draft.maxDistance === null} onPress={() => setDraft({ ...draft, maxDistance: null })} />
-          {distances.map((maxDistance) => (
-            <ChoiceChip key={maxDistance} label={`${maxDistance} km`} selected={draft.maxDistance === maxDistance} onPress={() => setDraft({ ...draft, maxDistance })} />
+          <ChoiceChip label="Alle regio’s" selected={draft.region === null} onPress={() => setDraft({ ...draft, region: null })} />
+          {regions.map((region) => (
+            <ChoiceChip key={region} label={region} selected={draft.region === region} onPress={() => setDraft({ ...draft, region })} />
           ))}
         </View>
       </View>

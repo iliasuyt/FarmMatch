@@ -1,29 +1,36 @@
 import { useRouter } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import ActionButton from '../../components/ActionButton';
 import AnimalCard from '../../components/AnimalCard';
 import EmptyState from '../../components/EmptyState';
 import ScreenContent from '../../components/ScreenContent';
 import ScreenHeading from '../../components/ScreenHeading';
+import RequestStatus from '../../components/RequestStatus';
 import { colors, spacing } from '../../constants/theme';
 import { useFarmMatch } from '../../context/FarmMatchContext';
 import { filterAnimals } from '../../data/animalRules';
+import { errorMessage } from '../../services/api';
 
 type DiscoverActionProps = {
   label: string;
   icon: SymbolViewProps['name'];
   onPress: () => void;
   primary?: boolean;
+  disabled?: boolean;
 };
 
-function DiscoverAction({ label, icon, onPress, primary }: DiscoverActionProps) {
+function DiscoverAction({ label, icon, onPress, primary, disabled }: DiscoverActionProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.action, primary && styles.primaryAction, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.action, primary && styles.primaryAction, (pressed || disabled) && styles.pressed]}
     >
       <SymbolView name={icon} size={24} tintColor={primary ? colors.surface : colors.primary} />
     </Pressable>
@@ -32,8 +39,23 @@ function DiscoverAction({ label, icon, onPress, primary }: DiscoverActionProps) 
 
 export default function DiscoverScreen() {
   const router = useRouter();
-  const { filters, unreviewedAnimals, reviewAnimal } = useFarmMatch();
+  const { filters, unreviewedAnimals, reviewAnimal, loading, loadError, reload } = useFarmMatch();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const [animal] = filterAnimals(unreviewedAnimals, filters);
+
+  async function review(action: 'like' | 'skip') {
+    if (!animal || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await reviewAnimal(animal.id, action);
+    } catch (problem) {
+      setError(errorMessage(problem));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <ScreenContent>
@@ -45,26 +67,31 @@ export default function DiscoverScreen() {
           label="Filters openen"
           icon={{ android: 'tune', ios: 'slider.horizontal.3' }}
           onPress={() => router.push('/filters')}
+          disabled={loading || Boolean(loadError) || busy}
         />
       </View>
-      {animal ? (
+      <RequestStatus loading={loading} error={loadError || error} onRetry={loadError ? reload : undefined} />
+      {!loading && !loadError && (animal ? (
         <>
           <AnimalCard animal={animal} />
           <View style={styles.actions}>
             <DiscoverAction
               label="Dier overslaan"
               icon={{ android: 'close', ios: 'xmark' }}
-              onPress={() => reviewAnimal(animal.id, 'skip')}
+              onPress={() => review('skip')}
+              disabled={busy}
             />
             <DiscoverAction
               label="Dierdetails openen"
               icon={{ android: 'info', ios: 'info.circle' }}
               onPress={() => router.push({ pathname: '/animal/[id]', params: { id: animal.id, from: 'discover' } })}
+              disabled={busy}
             />
             <DiscoverAction
               label="Interesse tonen"
               icon={{ android: 'favorite', ios: 'heart.fill' }}
-              onPress={() => reviewAnimal(animal.id, 'like')}
+              onPress={() => review('like')}
+              disabled={busy}
               primary
             />
           </View>
@@ -75,7 +102,8 @@ export default function DiscoverScreen() {
           title={unreviewedAnimals.length ? 'Geen dieren met deze filters.' : 'Je hebt alle beschikbare dieren bekeken.'}
           description={unreviewedAnimals.length ? 'Pas je filters aan om meer dieren te zien.' : 'Kom later terug om nieuwe dieren te ontdekken.'}
         />
-      )}
+      ))}
+      {!loading && !loadError && <ActionButton label="Dieren vernieuwen" onPress={reload} disabled={busy} secondary />}
     </ScreenContent>
   );
 }

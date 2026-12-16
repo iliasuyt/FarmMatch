@@ -4,6 +4,7 @@ import { Keyboard, StyleSheet, Switch, Text, View } from 'react-native';
 import { colors, radius, spacing } from '../constants/theme';
 import { animalPhotos, breeds, purposeDescriptions, purposes, sexes } from '../data/animalOptions';
 import { parseAnimalNumber } from '../data/animalRules';
+import { errorMessage } from '../services/api';
 import type { Animal, AnimalInput } from '../types/animal';
 import ActionButton from './ActionButton';
 import AnimalImage from './AnimalImage';
@@ -13,7 +14,7 @@ import ScreenContent from './ScreenContent';
 
 type AnimalFormProps = {
   animal?: Animal;
-  onSave: (animal: AnimalInput) => void;
+  onSave: (animal: AnimalInput) => Promise<void>;
 };
 
 export default function AnimalForm({ animal, onSave }: AnimalFormProps) {
@@ -36,7 +37,7 @@ export default function AnimalForm({ animal, onSave }: AnimalFormProps) {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  function save() {
+  async function save() {
     if (saving) {
       return;
     }
@@ -64,17 +65,23 @@ export default function AnimalForm({ animal, onSave }: AnimalFormProps) {
       setError('');
       setSaving(true);
       Keyboard.dismiss();
-      onSave({
-        ...values,
-        name,
-        age,
-        weight,
-        milkYield: milkYield ?? undefined,
-        health,
-        father: values.father.trim() || undefined,
-        mother: values.mother.trim() || undefined,
-        description: values.description.trim() || undefined,
-      });
+      try {
+        await onSave({
+          ...values,
+          name,
+          age,
+          weight,
+          milkYield: milkYield ?? undefined,
+          health,
+          father: values.father.trim() || undefined,
+          mother: values.mother.trim() || undefined,
+          description: values.description.trim() || undefined,
+        });
+      } catch (problem) {
+        setError(errorMessage(problem));
+      } finally {
+        setSaving(false);
+      }
     }
   }
 

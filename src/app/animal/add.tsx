@@ -9,8 +9,8 @@ export default function AddAnimalScreen() {
   const { from } = useLocalSearchParams<{ from?: string }>();
   const { addAnimal } = useFarmMatch();
 
-  function save(input: AnimalInput) {
-    addAnimal(input);
+  async function save(input: AnimalInput) {
+    await addAnimal(input);
     if (from === 'my-animals' && router.canGoBack()) {
       router.back();
     } else {

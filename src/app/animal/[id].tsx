@@ -1,31 +1,67 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import ActionButton from '../../components/ActionButton';
 import AnimalImage from '../../components/AnimalImage';
 import EmptyState from '../../components/EmptyState';
+import RequestStatus from '../../components/RequestStatus';
 import ScreenContent from '../../components/ScreenContent';
 import ScreenHeading from '../../components/ScreenHeading';
 import { colors, radius, spacing } from '../../constants/theme';
 import { useFarmMatch } from '../../context/FarmMatchContext';
+import { useAuth } from '../../context/AuthContext';
 import { purposeDescriptions } from '../../data/animalOptions';
-import { currentOwner } from '../../data/mockAnimals';
+import { ApiError, errorMessage } from '../../services/api';
+import type { Animal } from '../../types/animal';
 
 export default function AnimalDetailsScreen() {
   const router = useRouter();
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
-  const { animals, unreviewedAnimals, reviewAnimal } = useFarmMatch();
-  const animal = animals.find((item) =>
-    item.id === id && (item.status === 'active' || item.ownerId === currentOwner.ownerId)
-  );
+  const { user, request } = useAuth();
+  const { unreviewedAnimals, reviewAnimal } = useFarmMatch();
+  const [animal, setAnimal] = useState<Animal | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [reviewError, setReviewError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
-  function review(action: 'like' | 'skip') {
-    reviewAnimal(id, action);
-    if (from === 'discover' && router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/');
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    setAnimal(null);
+    request<Animal>(`/animals/${encodeURIComponent(id)}`)
+      .then((result) => { if (active) setAnimal(result); })
+      .catch((problem) => {
+        if (active && !(problem instanceof ApiError && problem.status === 404)) setError(errorMessage(problem));
+      }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [id, request, attempt]);
+
+  async function review(action: 'like' | 'skip') {
+    if (busy) return;
+    setBusy(true);
+    setReviewError('');
+    try {
+      await reviewAnimal(id, action);
+      if (from === 'discover' && router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace('/');
+      }
+    } catch (problem) {
+      setReviewError(errorMessage(problem));
+    } finally {
+      setBusy(false);
     }
+  }
+
+  if (loading || error) {
+    return <ScreenContent bottomSafeArea>
+      <RequestStatus loading={loading} error={error} onRetry={() => setAttempt((value) => value + 1)} />
+    </ScreenContent>;
   }
 
   if (!animal) {
@@ -40,14 +76,14 @@ export default function AnimalDetailsScreen() {
     );
   }
 
-  const isOwn = animal.ownerId === currentOwner.ownerId;
+  const isOwn = animal.ownerId === user?.id;
   const canReview = unreviewedAnimals.some((item) => item.id === animal.id);
   const metrics = [
     { label: 'Leeftijd', value: `${animal.age} jaar` },
     { label: 'Gewicht', value: `${animal.weight} kg` },
     { label: 'Vaccinaties', value: animal.vaccinated ? 'In orde' : 'Niet bevestigd' },
   ];
-  if (animal.milkYield !== undefined) {
+  if (animal.milkYield != null) {
     metrics.push({ label: 'Melkproductie', value: `${animal.milkYield} L per dag` });
   }
 
@@ -56,7 +92,6 @@ export default function AnimalDetailsScreen() {
       <AnimalImage photo={animal.photo} style={styles.image} label={`Rundillustratie bij ${animal.name}`} />
       <ScreenHeading title={animal.name} />
       <Text style={styles.intro}>{animal.breed} · {animal.sex}</Text>
-      {animal.verified && <Text style={styles.badge}>✓ Geverifieerd</Text>}
       <View style={styles.metrics}>
         {metrics.map((metric) => (
           <View key={metric.label} style={styles.metric}>
@@ -79,17 +114,18 @@ export default function AnimalDetailsScreen() {
       )}
       <View style={styles.section}>
         <Text accessibilityRole="header" style={styles.sectionTitle}>{animal.farmName}</Text>
-        <Text style={styles.copy}>{animal.location}{!isOwn && ` · ${animal.distance} km`}</Text>
+        <Text style={styles.copy}>{animal.location} · {animal.region}</Text>
         <Text style={styles.value}>{animal.purpose}</Text>
         <Text style={styles.copy}>{purposeDescriptions[animal.purpose]}</Text>
         {isOwn && <Text style={styles.muted}>{animal.status === 'active' ? 'Actief' : 'Concept'}</Text>}
       </View>
       {canReview && (
         <View style={styles.actions}>
-          <View style={styles.action}><ActionButton label="Overslaan" onPress={() => review('skip')} secondary /></View>
-          <View style={styles.action}><ActionButton label="Interesse" onPress={() => review('like')} /></View>
+          <View style={styles.action}><ActionButton label="Overslaan" onPress={() => review('skip')} disabled={busy} secondary /></View>
+          <View style={styles.action}><ActionButton label="Interesse" onPress={() => review('like')} disabled={busy} /></View>
         </View>
       )}
+      <RequestStatus error={reviewError} />
     </ScreenContent>
   );
 }
@@ -97,10 +133,6 @@ export default function AnimalDetailsScreen() {
 const styles = StyleSheet.create({
   image: { width: '100%', aspectRatio: 1.4, borderRadius: radius.large, backgroundColor: colors.accent },
   intro: { color: colors.secondaryText, fontSize: 16 },
-  badge: {
-    alignSelf: 'flex-start', color: colors.primary, backgroundColor: colors.accent,
-    fontWeight: '700', paddingHorizontal: spacing.medium, paddingVertical: spacing.small, borderRadius: radius.large,
-  },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
   metric: {
     flexBasis: '46%', flexGrow: 1, backgroundColor: colors.accent, borderRadius: radius.small,

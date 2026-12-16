@@ -5,15 +5,17 @@ import ActionButton from '../../components/ActionButton';
 import AnimalImage from '../../components/AnimalImage';
 import ChoiceChip from '../../components/ChoiceChip';
 import EmptyState from '../../components/EmptyState';
+import RequestStatus from '../../components/RequestStatus';
 import ScreenContent from '../../components/ScreenContent';
 import ScreenHeading from '../../components/ScreenHeading';
 import { colors, radius, spacing } from '../../constants/theme';
 import { useFarmMatch } from '../../context/FarmMatchContext';
+import { errorMessage } from '../../services/api';
 import type { Animal } from '../../types/animal';
 
 export default function MyAnimalsScreen() {
   const router = useRouter();
-  const { ownAnimals, ownStatus, setOwnStatus, removeAnimal } = useFarmMatch();
+  const { ownAnimals, ownStatus, setOwnStatus, removeAnimal, loading, loadError, reload } = useFarmMatch();
   const active = ownAnimals.filter((animal) => animal.status === 'active');
   const drafts = ownAnimals.filter((animal) => animal.status === 'draft');
   const animals = ownStatus === 'active' ? active : drafts;
@@ -21,7 +23,9 @@ export default function MyAnimalsScreen() {
   function confirmDelete(animal: Animal) {
     Alert.alert('Dier verwijderen?', `Wil je ${animal.name} definitief verwijderen?`, [
       { text: 'Annuleren', style: 'cancel' },
-      { text: 'Verwijderen', style: 'destructive', onPress: () => removeAnimal(animal.id) },
+      { text: 'Verwijderen', style: 'destructive', onPress: () => {
+        void removeAnimal(animal.id).catch((error) => Alert.alert('Verwijderen mislukt', errorMessage(error)));
+      } },
     ], { cancelable: true });
   }
 
@@ -31,6 +35,7 @@ export default function MyAnimalsScreen() {
         <View style={styles.headingText}><ScreenHeading category="BEHEER" title="Mijn dieren" /></View>
         <ActionButton
           label="Voeg toe"
+          disabled={loading || Boolean(loadError)}
           onPress={() => router.push({ pathname: '/animal/add', params: { from: 'my-animals' } })}
         />
       </View>
@@ -38,14 +43,15 @@ export default function MyAnimalsScreen() {
         <ChoiceChip label={`Actief (${active.length})`} selected={ownStatus === 'active'} onPress={() => setOwnStatus('active')} />
         <ChoiceChip label={`Concepten (${drafts.length})`} selected={ownStatus === 'draft'} onPress={() => setOwnStatus('draft')} />
       </View>
-      {animals.length === 0 && (
+      <RequestStatus loading={loading} error={loadError} onRetry={reload} />
+      {!loading && !loadError && animals.length === 0 && (
         <EmptyState
           icon={{ android: 'agriculture', ios: 'house' }}
           title={ownStatus === 'active' ? 'Je hebt geen actieve dieren.' : 'Je hebt geen concepten.'}
           description="Voeg een dier toe of pas de publicatiestatus van een bestaand dier aan."
         />
       )}
-      {animals.map((animal) => (
+      {!loading && !loadError && animals.map((animal) => (
         <View key={animal.id} style={styles.card}>
           <View style={styles.summary}>
             <AnimalImage photo={animal.photo} style={styles.thumbnail} />

@@ -11,29 +11,28 @@ export type Animal = {
   sex: Sex;
   age: number;
   weight: number;
-  milkYield?: number;
+  milkYield?: number | null;
   health: string;
   vaccinated: boolean;
-  father?: string;
-  mother?: string;
-  description?: string;
+  father?: string | null;
+  mother?: string | null;
+  description?: string | null;
   photo: AnimalPhoto;
   ownerId: string;
   farmName: string;
   location: string;
-  distance: number;
+  region: string;
   purpose: Purpose;
   status: PublicationStatus;
-  verified?: boolean;
 };
 
-export type AnimalInput = Omit<Animal, 'id' | 'ownerId' | 'farmName' | 'location' | 'distance' | 'verified'>;
+export type AnimalInput = Omit<Animal, 'id' | 'ownerId' | 'farmName' | 'location' | 'region'>;
 
 export type AnimalFilters = {
   breed: Breed | null;
   minAge: number | null;
   maxAge: number | null;
-  maxDistance: number | null;
+  region: string | null;
   sex: Sex | null;
   purpose: Purpose | null;
 };

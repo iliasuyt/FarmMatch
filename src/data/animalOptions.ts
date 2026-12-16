@@ -5,7 +5,10 @@ import type { AnimalFilters, AnimalPhoto, Breed, Purpose, Sex } from '../types/a
 export const breeds: Breed[] = ['Holstein', 'Belgisch witblauw', 'Jersey', 'Limousin'];
 export const sexes: Sex[] = ['Vrouwelijk', 'Mannelijk'];
 export const purposes: Purpose[] = ['Fokkerij', 'Aankoop', 'Verkoop'];
-export const distances = [10, 25, 50, 100];
+export const regions = [
+  'Antwerpen', 'Vlaams-Brabant', 'Limburg', 'Oost-Vlaanderen', 'West-Vlaanderen',
+  'Brussel', 'Waals-Brabant', 'Henegouwen', 'Luik', 'Luxemburg', 'Namen',
+];
 
 export const purposeDescriptions: Record<Purpose, string> = {
   Fokkerij: 'De eigenaar zoekt een partner voor de fokkerij.',
@@ -24,7 +27,7 @@ export const defaultFilters: AnimalFilters = {
   breed: null,
   minAge: null,
   maxAge: null,
-  maxDistance: null,
+  region: null,
   sex: null,
   purpose: null,
 };
