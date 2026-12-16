@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { PanResponder, Pressable, StyleSheet, View } from 'react-native';
 
 import ActionButton from '../../components/ActionButton';
 import AnimalCard from '../../components/AnimalCard';
@@ -13,6 +13,27 @@ import { colors, spacing } from '../../constants/theme';
 import { useFarmMatch } from '../../context/FarmMatchContext';
 import { filterAnimals } from '../../data/animalRules';
 import { errorMessage } from '../../services/api';
+import type { Animal } from '../../types/animal';
+
+type ReviewAction = 'like' | 'skip';
+
+function SwipeAnimalCard({ animal, disabled, onReview }: {
+  animal: Animal;
+  disabled: boolean;
+  onReview: (id: string, action: ReviewAction) => void;
+}) {
+  const swipe = PanResponder.create({
+    onMoveShouldSetPanResponder: (_, { dx, dy, numberActiveTouches }) =>
+      !disabled && numberActiveTouches === 1 && Math.abs(dx) > Math.abs(dy),
+    onPanResponderRelease: (_, { dx, dy }) => {
+      if (!disabled && Math.abs(dx) >= 64 && Math.abs(dx) > Math.abs(dy)) {
+        onReview(animal.id, dx < 0 ? 'skip' : 'like');
+      }
+    },
+  });
+
+  return <View {...swipe.panHandlers}><AnimalCard animal={animal} /></View>;
+}
 
 type DiscoverActionProps = {
   label: string;
@@ -44,12 +65,12 @@ export default function DiscoverScreen() {
   const [error, setError] = useState('');
   const [animal] = filterAnimals(unreviewedAnimals, filters);
 
-  async function review(action: 'like' | 'skip') {
-    if (!animal || busy) return;
+  async function review(id: string, action: ReviewAction) {
+    if (animal?.id !== id || busy) return;
     setBusy(true);
     setError('');
     try {
-      await reviewAnimal(animal.id, action);
+      await reviewAnimal(id, action);
     } catch (problem) {
       setError(errorMessage(problem));
     } finally {
@@ -62,7 +83,7 @@ export default function DiscoverScreen() {
       <DiscoverAction
         label="Dier overslaan"
         icon={{ android: 'close', ios: 'xmark' }}
-        onPress={() => review('skip')}
+        onPress={() => review(animal.id, 'skip')}
         disabled={busy}
       />
       <DiscoverAction
@@ -74,7 +95,7 @@ export default function DiscoverScreen() {
       <DiscoverAction
         label="Interesse tonen"
         icon={{ android: 'favorite', ios: 'heart.fill' }}
-        onPress={() => review('like')}
+        onPress={() => review(animal.id, 'like')}
         disabled={busy}
         primary
       />
@@ -96,7 +117,7 @@ export default function DiscoverScreen() {
       </View>
       <RequestStatus loading={loading} error={loadError || error} onRetry={loadError ? reload : undefined} />
       {!loading && !loadError && (animal ? (
-        <AnimalCard animal={animal} />
+        <SwipeAnimalCard key={animal.id} animal={animal} disabled={busy} onReview={review} />
       ) : (
         <EmptyState
           icon={{ android: 'search', ios: 'magnifyingglass' }}
