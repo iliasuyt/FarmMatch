@@ -9,6 +9,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.security.Principal;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,6 +39,8 @@ class AnimalController {
         @NotBlank @Pattern(regexp = "active|draft") String status
     ) {}
 
+    record AnimalStats(long receivedInterests, long newMatchesThisMonth) {}
+
     private static final String ANIMALS = """
         SELECT a.*, u.farm_name, u.location, u.region
         FROM animals a JOIN accounts u ON a.owner_id = u.id
@@ -60,6 +64,26 @@ class AnimalController {
     List<Animal> mine(Principal user) {
         return db.sql(ANIMALS + " WHERE a.owner_id = :owner AND a.status <> 'deleted' ORDER BY a.created_at, a.id")
             .param("owner", user.getName()).query(Animal.class).list();
+    }
+
+    @GetMapping("/mine/stats")
+    AnimalStats stats(Principal user) {
+        String owner = user.getName();
+        long interests = db.sql("""
+            SELECT COUNT(*) FROM reviews r JOIN animals a ON a.id = r.animal_id
+            WHERE a.owner_id = :owner AND a.status = 'active' AND r.interested
+            """).param("owner", owner).query(Long.class).single();
+
+        var zone = ZoneId.of("Europe/Brussels");
+        var month = YearMonth.now(zone);
+        long matches = db.sql("""
+            SELECT COUNT(*) FROM matches WHERE (first_owner = :owner OR second_owner = :owner)
+              AND created_at >= :start AND created_at < :end
+            """).param("owner", owner)
+            .param("start", month.atDay(1).atStartOfDay(zone).toOffsetDateTime())
+            .param("end", month.plusMonths(1).atDay(1).atStartOfDay(zone).toOffsetDateTime())
+            .query(Long.class).single();
+        return new AnimalStats(interests, matches);
     }
 
     @GetMapping("/{id}")

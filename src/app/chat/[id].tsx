@@ -1,20 +1,23 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ActionButton from '../../components/ActionButton';
+import BackButton from '../../components/BackButton';
 import EmptyState from '../../components/EmptyState';
-import InputField from '../../components/InputField';
 import RequestStatus from '../../components/RequestStatus';
-import ScreenContent from '../../components/ScreenContent';
-import ScreenHeading from '../../components/ScreenHeading';
 import { colors, radius, spacing } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { errorMessage } from '../../services/api';
 import type { Match, Message } from '../../types/conversation';
 
-export default function ChatScreen() {
+export default function ChatRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  return <ChatScreen key={id} id={id} />;
+}
+
+function ChatScreen({ id }: { id: string }) {
   const { user, request } = useAuth();
   const path = `/matches/${encodeURIComponent(id)}`;
   const [match, setMatch] = useState<Match | null>(null);
@@ -25,6 +28,8 @@ export default function ChatScreen() {
   const [error, setError] = useState('');
   const [sendError, setSendError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const sendingRequest = useRef(false);
+  const list = useRef<ScrollView>(null);
 
   useEffect(() => {
     let active = true;
@@ -61,7 +66,8 @@ export default function ChatScreen() {
 
   async function send() {
     const body = draft.trim();
-    if (!body || sending || loading || !match) return;
+    if (!body || sendingRequest.current || loading || !match) return;
+    sendingRequest.current = true;
     setSending(true);
     setSendError('');
     try {
@@ -71,18 +77,31 @@ export default function ChatScreen() {
     } catch (problem) {
       setSendError(errorMessage(problem));
     } finally {
+      sendingRequest.current = false;
       setSending(false);
     }
   }
 
   return (
-    <ScreenContent bottomSafeArea>
-      {match && <ScreenHeading category="GESPREK" title={match.farmName} />}
-      <RequestStatus loading={loading} error={error} onRetry={refresh} />
-      {match && (
-        <>
-          <ActionButton label="Berichten vernieuwen" onPress={refresh} disabled={loading || sending} secondary />
-          {!loading && !error && !messages.length && (
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <SafeAreaView style={styles.screen}>
+        <View style={styles.header}>
+          <BackButton fallback="/matches" />
+          <Text accessibilityRole="header" style={styles.title}>{match?.farmName ?? 'Gesprek'}</Text>
+          {match && (
+            <ActionButton label="Vernieuw" accessibilityLabel="Berichten vernieuwen"
+              onPress={refresh} disabled={loading || sending} secondary />
+          )}
+        </View>
+        <RequestStatus loading={loading} error={error} onRetry={refresh} />
+        <ScrollView
+          ref={list}
+          style={styles.screen}
+          contentContainerStyle={styles.messages}
+          keyboardShouldPersistTaps="handled"
+          onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
+        >
+          {!loading && !error && match && !messages.length && (
             <EmptyState icon={{ android: 'chat', ios: 'bubble.left' }}
               title="Nog geen berichten." description="Stuur een eerste bericht om het gesprek te starten." />
           )}
@@ -90,7 +109,7 @@ export default function ChatScreen() {
             const own = message.senderId === user?.id;
             return (
               <View key={message.id} style={[styles.bubble, own && styles.own]}>
-                <Text accessibilityLabel={`${own ? 'Jij' : match.farmName}: ${message.body}`}
+                <Text accessibilityLabel={`${own ? 'Jij' : match?.farmName}: ${message.body}`}
                   style={[styles.message, own && styles.ownMessage]}>{message.body}</Text>
                 <Text style={[styles.time, own && styles.ownTime]}>
                   {new Date(message.sentAt).toLocaleString('nl-BE', { dateStyle: 'short', timeStyle: 'short' })}
@@ -98,17 +117,38 @@ export default function ChatScreen() {
               </View>
             );
           })}
-          <InputField label="Nieuw bericht" value={draft} onChangeText={setDraft} maxLength={1000} multiline editable={!sending} />
-          <RequestStatus error={sendError} />
-          <ActionButton label={sending ? 'Verzenden…' : 'Verstuur'} onPress={send}
-            disabled={sending || loading || !draft.trim()} />
-        </>
-      )}
-    </ScreenContent>
+        </ScrollView>
+        {match && (
+          <View style={styles.composer}>
+            <RequestStatus error={sendError} />
+            <View style={styles.composerRow}>
+              <TextInput accessibilityLabel="Nieuw bericht" placeholder="Schrijf een bericht"
+                placeholderTextColor={colors.secondaryText} value={draft} onChangeText={setDraft}
+                maxLength={1000} multiline editable={!sending} style={styles.input} />
+              <ActionButton label={sending ? 'Verzenden…' : 'Verstuur'} onPress={send}
+                disabled={sending || loading || !draft.trim()} />
+            </View>
+          </View>
+        )}
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  header: {
+    flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', padding: spacing.small,
+    gap: spacing.small, backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border,
+  },
+  title: { flex: 1, minWidth: 108, fontSize: 20, fontWeight: '700', color: colors.primary },
+  messages: { padding: spacing.large, gap: spacing.medium },
+  composer: { padding: spacing.medium, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border },
+  composerRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', gap: spacing.small },
+  input: {
+    flexGrow: 1, flexBasis: 140, minHeight: 48, maxHeight: 112, padding: spacing.medium, fontSize: 16,
+    color: colors.text, borderWidth: 1, borderColor: colors.border, borderRadius: radius.small,
+  },
   bubble: {
     alignSelf: 'flex-start', maxWidth: '90%', borderRadius: radius.large, padding: spacing.medium,
     gap: spacing.small, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1,

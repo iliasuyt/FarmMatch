@@ -1,4 +1,5 @@
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import ActionButton from '../../components/ActionButton';
@@ -10,15 +11,33 @@ import ScreenContent from '../../components/ScreenContent';
 import ScreenHeading from '../../components/ScreenHeading';
 import { colors, radius, spacing } from '../../constants/theme';
 import { useFarmMatch } from '../../context/FarmMatchContext';
+import { useAuth } from '../../context/AuthContext';
 import { errorMessage } from '../../services/api';
 import type { Animal } from '../../types/animal';
 
+type AnimalStats = { receivedInterests: number; newMatchesThisMonth: number };
+
 export default function MyAnimalsScreen() {
   const router = useRouter();
+  const { request } = useAuth();
   const { ownAnimals, ownStatus, setOwnStatus, removeAnimal, loading, loadError, reload } = useFarmMatch();
+  const [stats, setStats] = useState<AnimalStats | null>(null);
+  const [statsError, setStatsError] = useState('');
+  const [statsAttempt, setStatsAttempt] = useState(0);
   const active = ownAnimals.filter((animal) => animal.status === 'active');
   const drafts = ownAnimals.filter((animal) => animal.status === 'draft');
   const animals = ownStatus === 'active' ? active : drafts;
+
+  useFocusEffect(useCallback(() => {
+    if (loading || loadError) return;
+    let active = true;
+    setStatsError('');
+    setStats(null);
+    request<AnimalStats>('/animals/mine/stats')
+      .then((result) => { if (active) setStats(result); })
+      .catch((error) => { if (active) setStatsError(errorMessage(error)); });
+    return () => { active = false; };
+  }, [request, ownAnimals, loading, loadError, statsAttempt]));
 
   function confirmDelete(animal: Animal) {
     Alert.alert('Dier verwijderen?', `Wil je ${animal.name} definitief verwijderen?`, [
@@ -83,6 +102,24 @@ export default function MyAnimalsScreen() {
           </View>
         </View>
       ))}
+      {!loading && !loadError && (
+        <View style={styles.card}>
+          <Text accessibilityRole="header" style={styles.name}>Activiteit</Text>
+          <RequestStatus loading={!stats && !statsError} error={statsError} onRetry={() => setStatsAttempt((value) => value + 1)} />
+          {stats && (
+            <View style={styles.choices}>
+              <View style={styles.stat}>
+                <Text style={styles.name}>{stats.receivedInterests}</Text>
+                <Text style={styles.meta}>Interesses voor actieve dieren</Text>
+              </View>
+              <View style={styles.stat}>
+                <Text style={styles.name}>{stats.newMatchesThisMonth}</Text>
+                <Text style={styles.meta}>Nieuwe matches deze maand</Text>
+              </View>
+            </View>
+          )}
+        </View>
+      )}
     </ScreenContent>
   );
 }
@@ -96,7 +133,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border, backgroundColor: colors.surface,
   },
   summary: { flexDirection: 'row', alignItems: 'center', gap: spacing.medium },
-  thumbnail: { width: 76, height: 76, borderRadius: radius.small, backgroundColor: colors.accent },
+  thumbnail: { width: 76, height: 76, borderRadius: radius.small, backgroundColor: colors.accent, overlayColor: colors.surface },
+  stat: { flexBasis: 105, flexGrow: 1, gap: 4, padding: spacing.medium, backgroundColor: colors.accent, borderRadius: radius.small },
   summaryText: { flex: 1, gap: 4 },
   name: { color: colors.primary, fontSize: 20, fontWeight: '700' },
   meta: { color: colors.secondaryText, fontSize: 15 },

@@ -83,9 +83,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', padding: spacing.medium, gap: spacing.medium,
   },
   pressed: { opacity: 0.7 },
-  image: { width: 64, height: 64, borderRadius: radius.small },
+  image: { width: 64, height: 64, borderRadius: radius.small, backgroundColor: colors.accent, overlayColor: colors.surface },
   copy: { flex: 1, gap: 4 },
   title: { fontSize: 17, color: colors.primary, fontWeight: '700' },
   meta: { color: colors.secondaryText, fontSize: 15 },
-  unread: { color: colors.primary, fontSize: 15, fontWeight: '700' },
+  unread: {
+    alignSelf: 'flex-start', color: colors.primary, fontSize: 15, fontWeight: '700', backgroundColor: colors.accent,
+    borderRadius: radius.small, paddingHorizontal: spacing.small, paddingVertical: 4,
+  },
 });

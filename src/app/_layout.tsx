@@ -1,28 +1,10 @@
-import { Stack, useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { Pressable, StatusBar, StyleSheet } from 'react-native';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'react-native';
 
-import { colors, spacing } from '../constants/theme';
+import BackButton from '../components/BackButton';
+import { colors } from '../constants/theme';
 import { FarmMatchProvider } from '../context/FarmMatchContext';
 import { AuthProvider, useAuth } from '../context/AuthContext';
-
-function BackButton({ fallback }: { fallback: '/' | '/my-animals' | '/matches' }) {
-  const router = useRouter();
-
-  function goBack() {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace(fallback);
-    }
-  }
-
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Terug" onPress={goBack} style={styles.back}>
-      <SymbolView name={{ android: 'arrow_back', ios: 'arrow.left' }} size={22} tintColor={colors.primary} />
-    </Pressable>
-  );
-}
 
 function RootNavigator() {
   const { user } = useAuth();
@@ -43,7 +25,7 @@ function RootNavigator() {
           <Stack.Screen name="animal/add" options={{ title: 'Dier toevoegen', headerLeft: () => <BackButton fallback="/my-animals" /> }} />
           <Stack.Screen name="animal/edit/[id]" options={{ title: 'Dier bewerken', headerLeft: () => <BackButton fallback="/my-animals" /> }} />
           <Stack.Screen name="filters" options={{ title: 'Filters', headerLeft: () => <BackButton fallback="/" /> }} />
-          <Stack.Screen name="chat/[id]" options={{ title: 'Gesprek', headerLeft: () => <BackButton fallback="/matches" /> }} />
+          <Stack.Screen name="chat/[id]" options={{ headerShown: false }} />
         </Stack.Protected>
         <Stack.Protected guard={!user}>
           <Stack.Screen name="login" options={{ headerShown: false }} />
@@ -57,7 +39,3 @@ function RootNavigator() {
 export default function RootLayout() {
   return <AuthProvider><RootNavigator /></AuthProvider>;
 }
-
-const styles = StyleSheet.create({
-  back: { minWidth: 48, minHeight: 48, justifyContent: 'center', paddingHorizontal: spacing.small },
-});

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Alert } from 'react-native';
 
 import { defaultFilters } from '../data/animalOptions';
@@ -16,7 +16,7 @@ type FarmMatchContextValue = {
   reload: () => void;
   ownStatus: PublicationStatus;
   setOwnStatus: (status: PublicationStatus) => void;
-  reviewAnimal: (id: string, action: 'like' | 'skip') => Promise<void>;
+  reviewAnimal: (id: string, action: 'like' | 'skip') => Promise<boolean>;
   applyFilters: (filters: AnimalFilters) => void;
   addAnimal: (input: AnimalInput) => Promise<void>;
   updateAnimal: (id: string, input: AnimalInput) => Promise<void>;
@@ -36,6 +36,7 @@ export function FarmMatchProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   const [ownStatus, setOwnStatus] = useState<PublicationStatus>('active');
   const userId = user?.id;
+  const reviewedIds = useRef(new Set<string>());
 
   useEffect(() => {
     if (!userId) return;
@@ -78,12 +79,20 @@ export function FarmMatchProvider({ children }: { children: ReactNode }) {
   }
 
   async function reviewAnimal(id: string, action: 'like' | 'skip') {
-    const result = await request<{ newMatch: boolean }>(`/animals/${encodeURIComponent(id)}/reviews`, {
-      method: 'POST', body: { action },
-    });
-    setUnreviewedAnimals((animals) => animals.filter((animal) => animal.id !== id));
-    if (result.newMatch) {
-      Alert.alert('Nieuwe match!', 'Bekijk je match op het tabblad Matches om een gesprek te starten.');
+    if (reviewedIds.current.has(id) || !unreviewedAnimals.some((animal) => animal.id === id)) return false;
+    reviewedIds.current.add(id);
+    try {
+      const result = await request<{ newMatch: boolean }>(`/animals/${encodeURIComponent(id)}/reviews`, {
+        method: 'POST', body: { action },
+      });
+      setUnreviewedAnimals((animals) => animals.filter((animal) => animal.id !== id));
+      if (result.newMatch) {
+        Alert.alert('Nieuwe match!', 'Bekijk je match op het tabblad Matches om een gesprek te starten.');
+      }
+      return true;
+    } catch (problem) {
+      reviewedIds.current.delete(id);
+      throw problem;
     }
   }
 

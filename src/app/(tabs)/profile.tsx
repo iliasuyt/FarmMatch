@@ -21,6 +21,7 @@ export default function ProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (!user) return null;
+  const initials = user.name.trim().split(/\s+/).slice(0, 2).map((part) => part.charAt(0)).join('').toUpperCase();
 
   async function save() {
     if (!draft || busy) return;
@@ -62,18 +63,30 @@ export default function ProfileScreen() {
           <ActionButton label="Annuleren" onPress={() => { setDraft(null); setError(''); }} disabled={busy} secondary />
         </View>
       ) : (
-        <View style={styles.card}>
-          <Text accessibilityRole="header" style={styles.title}>{user.name}</Text>
-          <Text style={styles.copy}>{user.farmName}</Text>
-          <Text style={styles.copy}>{user.location} · {user.region}</Text>
-          <Text style={styles.copy}>{user.email}</Text>
-          {!loading && !loadError && <Text style={styles.copy}>Eigen dieren · {ownAnimals.length}</Text>}
-          <Text style={styles.copy}>Standaard zoekregio · {user.searchRegion ?? 'Alle regio’s'}</Text>
-          <ActionButton label="Profiel bewerken" onPress={() => setDraft({
-            name: user.name, farmName: user.farmName, email: user.email,
-            location: user.location, region: user.region, searchRegion: user.searchRegion,
-          })} disabled={loading} secondary />
-        </View>
+        <>
+          <View style={styles.card}>
+            <View style={styles.identity}>
+              <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <Text style={styles.initials} maxFontSizeMultiplier={1.5}>{initials}</Text>
+              </View>
+              <View style={styles.identityCopy}>
+                <Text accessibilityRole="header" style={styles.title}>{user.name}</Text>
+                <Text style={styles.copy}>{user.farmName}</Text>
+                <Text style={styles.copy}>{user.location} · {user.region}</Text>
+              </View>
+            </View>
+            {!loading && !loadError && <Text style={styles.copy}>Eigen dieren · {ownAnimals.length}</Text>}
+          </View>
+          <View style={styles.card}>
+            <Text accessibilityRole="header" style={styles.title}>Contact en voorkeuren</Text>
+            <Text style={styles.copy}>E-mailadres · {user.email}</Text>
+            <Text style={styles.copy}>Standaard zoekregio · {user.searchRegion ?? 'Alle regio’s'}</Text>
+            <ActionButton label="Profiel bewerken" onPress={() => setDraft({
+              name: user.name, farmName: user.farmName, email: user.email,
+              location: user.location, region: user.region, searchRegion: user.searchRegion,
+            })} disabled={loading} secondary />
+          </View>
+        </>
       )}
       <ActionButton label="Afmelden" onPress={logout} secondary />
     </ScreenContent>
@@ -82,6 +95,13 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.surface, borderRadius: radius.large, padding: spacing.large, gap: spacing.medium },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.medium },
+  identityCopy: { flex: 1, gap: 4 },
+  avatar: {
+    width: 52, height: 52, borderRadius: radius.small, alignItems: 'center',
+    justifyContent: 'center', backgroundColor: colors.primary,
+  },
+  initials: { color: colors.surface, fontSize: 18, fontWeight: '700' },
   title: { color: colors.primary, fontSize: 20, fontWeight: '700' },
   copy: { color: colors.text, fontSize: 16 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },

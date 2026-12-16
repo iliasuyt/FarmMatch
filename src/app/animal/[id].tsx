@@ -45,7 +45,7 @@ export default function AnimalDetailsScreen() {
     setBusy(true);
     setReviewError('');
     try {
-      await reviewAnimal(id, action);
+      if (!(await reviewAnimal(id, action))) return;
       if (from === 'discover' && router.canGoBack()) {
         router.back();
       } else {
@@ -77,7 +77,7 @@ export default function AnimalDetailsScreen() {
   }
 
   const isOwn = animal.ownerId === user?.id;
-  const canReview = unreviewedAnimals.some((item) => item.id === animal.id);
+  const canReview = !isOwn && unreviewedAnimals.some((item) => item.id === animal.id);
   const metrics = [
     { label: 'Leeftijd', value: `${animal.age} jaar` },
     { label: 'Gewicht', value: `${animal.weight} kg` },
@@ -131,7 +131,10 @@ export default function AnimalDetailsScreen() {
 }
 
 const styles = StyleSheet.create({
-  image: { width: '100%', aspectRatio: 1.4, borderRadius: radius.large, backgroundColor: colors.accent },
+  image: {
+    width: '100%', aspectRatio: 640 / 587, maxHeight: 300, borderRadius: radius.large,
+    backgroundColor: colors.accent, overlayColor: colors.background,
+  },
   intro: { color: colors.secondaryText, fontSize: 16 },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
   metric: {

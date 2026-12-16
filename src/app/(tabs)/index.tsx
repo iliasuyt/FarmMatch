@@ -57,8 +57,32 @@ export default function DiscoverScreen() {
     }
   }
 
+  const actions = !loading && !loadError && animal && (
+    <View style={styles.actions}>
+      <DiscoverAction
+        label="Dier overslaan"
+        icon={{ android: 'close', ios: 'xmark' }}
+        onPress={() => review('skip')}
+        disabled={busy}
+      />
+      <DiscoverAction
+        label="Dierdetails openen"
+        icon={{ android: 'info', ios: 'info.circle' }}
+        onPress={() => router.push({ pathname: '/animal/[id]', params: { id: animal.id, from: 'discover' } })}
+        disabled={busy}
+      />
+      <DiscoverAction
+        label="Interesse tonen"
+        icon={{ android: 'favorite', ios: 'heart.fill' }}
+        onPress={() => review('like')}
+        disabled={busy}
+        primary
+      />
+    </View>
+  );
+
   return (
-    <ScreenContent>
+    <ScreenContent footer={actions}>
       <View style={styles.heading}>
         <View style={styles.headingText}>
           <ScreenHeading category="ONTDEK" title="Dieren in jouw regio" />
@@ -72,30 +96,7 @@ export default function DiscoverScreen() {
       </View>
       <RequestStatus loading={loading} error={loadError || error} onRetry={loadError ? reload : undefined} />
       {!loading && !loadError && (animal ? (
-        <>
-          <AnimalCard animal={animal} />
-          <View style={styles.actions}>
-            <DiscoverAction
-              label="Dier overslaan"
-              icon={{ android: 'close', ios: 'xmark' }}
-              onPress={() => review('skip')}
-              disabled={busy}
-            />
-            <DiscoverAction
-              label="Dierdetails openen"
-              icon={{ android: 'info', ios: 'info.circle' }}
-              onPress={() => router.push({ pathname: '/animal/[id]', params: { id: animal.id, from: 'discover' } })}
-              disabled={busy}
-            />
-            <DiscoverAction
-              label="Interesse tonen"
-              icon={{ android: 'favorite', ios: 'heart.fill' }}
-              onPress={() => review('like')}
-              disabled={busy}
-              primary
-            />
-          </View>
-        </>
+        <AnimalCard animal={animal} />
       ) : (
         <EmptyState
           icon={{ android: 'search', ios: 'magnifyingglass' }}
@@ -123,5 +124,5 @@ const styles = StyleSheet.create({
   },
   primaryAction: { backgroundColor: colors.primary, borderColor: colors.primary },
   pressed: { opacity: 0.65 },
-  actions: { flexDirection: 'row', justifyContent: 'center', gap: spacing.large, paddingBottom: spacing.small },
+  actions: { flexDirection: 'row', justifyContent: 'center', gap: spacing.large },
 });
