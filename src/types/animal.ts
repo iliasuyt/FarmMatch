@@ -18,6 +18,7 @@ export type Animal = {
   mother?: string | null;
   description?: string | null;
   photo: AnimalPhoto;
+  photoIds: string[];
   ownerId: string;
   farmName: string;
   location: string;
@@ -26,7 +27,9 @@ export type Animal = {
   status: PublicationStatus;
 };
 
-export type AnimalInput = Omit<Animal, 'id' | 'ownerId' | 'farmName' | 'location' | 'region'>;
+export type AnimalInput = Omit<Animal, 'id' | 'ownerId' | 'farmName' | 'location' | 'region' | 'photoIds'>;
+
+export type SelectedPhoto = { id: string } | { uri: string; type: string };
 
 export type AnimalFilters = {
   breed: Breed | null;

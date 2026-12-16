@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import type { ImageURISource } from 'react-native';
 
 const localHost = Platform.OS === 'android' ? '10.0.2.2' : '127.0.0.1';
 const apiUrl = (process.env.EXPO_PUBLIC_API_URL || `http://${localHost}:8080/api`).replace(/\/+$/, '');
@@ -19,7 +20,8 @@ export async function apiRequest<T>(path: string, token?: string, options: Reque
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
-  if (options.body) {
+  const multipart = options.body instanceof FormData;
+  if (options.body && !multipart) {
     headers['Content-Type'] = 'application/json';
   }
 
@@ -28,7 +30,7 @@ export async function apiRequest<T>(path: string, token?: string, options: Reque
     response = await fetch(apiUrl + path, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body ? JSON.stringify(options.body) : undefined,
+      body: multipart ? options.body as FormData : options.body ? JSON.stringify(options.body) : undefined,
     });
   } catch {
     throw new Error('Geen verbinding met de FarmMatch-server. Probeer opnieuw.');
@@ -46,6 +48,14 @@ export async function apiRequest<T>(path: string, token?: string, options: Reque
   } catch {
     throw new Error('De FarmMatch-server stuurde een onverwacht antwoord.');
   }
+}
+
+export function animalPhotoSource(id: string, token: string, imageSession: string): ImageURISource {
+  return {
+    uri: `${apiUrl}/animal-photos/${encodeURIComponent(id)}?view=${imageSession}`,
+    headers: { Authorization: `Bearer ${token}` },
+    cache: 'reload',
+  };
 }
 
 export function errorMessage(error: unknown) {

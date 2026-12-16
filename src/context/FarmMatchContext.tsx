@@ -4,7 +4,7 @@ import { Alert } from 'react-native';
 import { defaultFilters } from '../data/animalOptions';
 import { errorMessage } from '../services/api';
 import { loadFilters, saveFilters } from '../services/storageService';
-import type { Animal, AnimalFilters, AnimalInput, PublicationStatus } from '../types/animal';
+import type { Animal, AnimalFilters, AnimalInput, PublicationStatus, SelectedPhoto } from '../types/animal';
 import { useAuth } from './AuthContext';
 
 type FarmMatchContextValue = {
@@ -18,12 +18,25 @@ type FarmMatchContextValue = {
   setOwnStatus: (status: PublicationStatus) => void;
   reviewAnimal: (id: string, action: 'like' | 'skip') => Promise<boolean>;
   applyFilters: (filters: AnimalFilters) => void;
-  addAnimal: (input: AnimalInput) => Promise<void>;
-  updateAnimal: (id: string, input: AnimalInput) => Promise<void>;
+  addAnimal: (input: AnimalInput, photos: SelectedPhoto[], creationKey: string) => Promise<void>;
+  updateAnimal: (id: string, input: AnimalInput, photos: SelectedPhoto[]) => Promise<void>;
   removeAnimal: (id: string) => Promise<void>;
 };
 
 const FarmMatchContext = createContext<FarmMatchContextValue | null>(null);
+
+function animalFormData(input: AnimalInput, photos: SelectedPhoto[]) {
+  const body = new FormData();
+  body.append('animal', JSON.stringify(input));
+  body.append('photoOrder', photos.map((photo) => 'id' in photo ? photo.id : 'new').join(','));
+  for (const photo of photos) {
+    if ('uri' in photo) {
+      // React Native FormData reads a local file from its URI.
+      body.append('photos', { ...photo, name: photo.type === 'image/png' ? 'photo.png' : 'photo.jpg' } as unknown as Blob);
+    }
+  }
+  return body;
+}
 
 export function FarmMatchProvider({ children }: { children: ReactNode }) {
   const { user, request } = useAuth();
@@ -96,14 +109,20 @@ export function FarmMatchProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function addAnimal(input: AnimalInput) {
-    const animal = await request<Animal>('/animals', { method: 'POST', body: input });
-    setOwnAnimals((animals) => [...animals, animal]);
+  async function addAnimal(input: AnimalInput, photos: SelectedPhoto[], creationKey: string) {
+    const body = animalFormData(input, photos);
+    body.append('creationKey', creationKey);
+    const animal = await request<Animal>('/animals', { method: 'POST', body });
+    setOwnAnimals((animals) => animals.some(({ id }) => id === animal.id)
+      ? animals.map((item) => item.id === animal.id ? animal : item)
+      : [...animals, animal]);
     setOwnStatus(animal.status);
   }
 
-  async function updateAnimal(id: string, input: AnimalInput) {
-    const updated = await request<Animal>(`/animals/${encodeURIComponent(id)}`, { method: 'PUT', body: input });
+  async function updateAnimal(id: string, input: AnimalInput, photos: SelectedPhoto[]) {
+    const updated = await request<Animal>(`/animals/${encodeURIComponent(id)}`, {
+      method: 'PUT', body: animalFormData(input, photos),
+    });
     setOwnAnimals((animals) => animals.map((animal) => animal.id === id ? updated : animal));
     setOwnStatus(updated.status);
   }

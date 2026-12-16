@@ -5,7 +5,7 @@ import EmptyState from '../../../components/EmptyState';
 import RequestStatus from '../../../components/RequestStatus';
 import ScreenContent from '../../../components/ScreenContent';
 import { useFarmMatch } from '../../../context/FarmMatchContext';
-import type { AnimalInput } from '../../../types/animal';
+import type { AnimalInput, SelectedPhoto } from '../../../types/animal';
 
 export default function EditAnimalScreen() {
   const router = useRouter();
@@ -13,8 +13,8 @@ export default function EditAnimalScreen() {
   const { ownAnimals, updateAnimal, loading, loadError, reload } = useFarmMatch();
   const animal = ownAnimals.find((item) => item.id === id);
 
-  async function save(input: AnimalInput) {
-    await updateAnimal(id, input);
+  async function save(input: AnimalInput, photos: SelectedPhoto[]) {
+    await updateAnimal(id, input, photos);
     if (from === 'my-animals' && router.canGoBack()) {
       router.back();
     } else {

@@ -73,7 +73,8 @@ export default function MyAnimalsScreen() {
       {!loading && !loadError && animals.map((animal) => (
         <View key={animal.id} style={styles.card}>
           <View style={styles.summary}>
-            <AnimalImage photo={animal.photo} style={styles.thumbnail} />
+            <AnimalImage photo={animal.photo} selection={animal.photoIds?.[0] ? { id: animal.photoIds[0] } : undefined}
+              style={styles.thumbnail} />
             <View style={styles.summaryText}>
               <Text accessibilityRole="header" style={styles.name}>{animal.name}</Text>
               <Text style={styles.meta}>{animal.breed} · {animal.age} jaar</Text>

@@ -1,20 +1,21 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Keyboard, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { colors, radius, spacing } from '../constants/theme';
 import { animalPhotos, breeds, purposeDescriptions, purposes, sexes } from '../data/animalOptions';
 import { parseAnimalNumber } from '../data/animalRules';
 import { errorMessage } from '../services/api';
-import type { Animal, AnimalInput, Breed } from '../types/animal';
+import type { Animal, AnimalInput, Breed, SelectedPhoto } from '../types/animal';
 import ActionButton from './ActionButton';
 import AnimalImage from './AnimalImage';
+import AnimalPhotoPicker from './AnimalPhotoPicker';
 import ChoiceChip from './ChoiceChip';
 import InputField from './InputField';
 import ScreenContent from './ScreenContent';
 
 type AnimalFormProps = {
   animal?: Animal;
-  onSave: (animal: AnimalInput) => Promise<void>;
+  onSave: (animal: AnimalInput, photos: SelectedPhoto[]) => Promise<void>;
 };
 
 export default function AnimalForm({ animal, onSave }: AnimalFormProps) {
@@ -36,6 +37,8 @@ export default function AnimalForm({ animal, onSave }: AnimalFormProps) {
   });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const savingRequest = useRef(false);
+  const [photos, setPhotos] = useState<SelectedPhoto[]>((animal?.photoIds ?? []).map((id) => ({ id })));
   const [pickedPhoto, setPickedPhoto] = useState(Boolean(animal));
   const selectedPhoto = animalPhotos.find((photo) => photo.id === values.photo) ?? animalPhotos[0];
 
@@ -49,7 +52,7 @@ export default function AnimalForm({ animal, onSave }: AnimalFormProps) {
   }
 
   async function save() {
-    if (saving) {
+    if (savingRequest.current) {
       return;
     }
 
@@ -74,6 +77,7 @@ export default function AnimalForm({ animal, onSave }: AnimalFormProps) {
       setError('Vul de gezondheidsstatus in.');
     } else {
       setError('');
+      savingRequest.current = true;
       setSaving(true);
       Keyboard.dismiss();
       try {
@@ -87,10 +91,11 @@ export default function AnimalForm({ animal, onSave }: AnimalFormProps) {
           father: values.father.trim() || undefined,
           mother: values.mother.trim() || undefined,
           description: values.description.trim() || undefined,
-        });
+        }, photos);
       } catch (problem) {
         setError(errorMessage(problem));
       } finally {
+        savingRequest.current = false;
         setSaving(false);
       }
     }
@@ -160,21 +165,27 @@ export default function AnimalForm({ animal, onSave }: AnimalFormProps) {
         />
       </View>
       <View style={styles.section}>
-        <Text accessibilityRole="header" style={styles.title}>Afbeelding</Text>
-        <AnimalImage photo={values.photo} style={styles.preview} label={`Gekozen illustratie: ${selectedPhoto.label}`} />
-        <View style={styles.choices}>
-          {animalPhotos.map((photo) => (
-            <ChoiceChip
-              key={photo.id}
-              label={`Afbeelding ${photo.label}`}
-              selected={values.photo === photo.id}
-              onPress={() => {
-                setPickedPhoto(true);
-                setValues({ ...values, photo: photo.id });
-              }}
-            />
-          ))}
-        </View>
+        <Text accessibilityRole="header" style={styles.title}>Afbeeldingen</Text>
+        <AnimalPhotoPicker fallback={values.photo} photos={photos} onChange={setPhotos} disabled={saving} />
+        {photos.length === 0 && (
+          <>
+            <Text style={styles.label}>Standaardillustratie</Text>
+            <AnimalImage photo={values.photo} style={styles.preview} label={`Gekozen illustratie: ${selectedPhoto.label}`} />
+            <View style={styles.choices}>
+              {animalPhotos.map((photo) => (
+                <ChoiceChip
+                  key={photo.id}
+                  label={`Afbeelding ${photo.label}`}
+                  selected={values.photo === photo.id}
+                  onPress={() => {
+                    setPickedPhoto(true);
+                    setValues({ ...values, photo: photo.id });
+                  }}
+                />
+              ))}
+            </View>
+          </>
+        )}
       </View>
       <View style={styles.section}>
         <Text accessibilityRole="header" style={styles.title}>Publicatie</Text>

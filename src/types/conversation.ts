@@ -5,6 +5,7 @@ export type Match = {
   farmName: string;
   animalName: string;
   photo: AnimalPhoto;
+  coverPhotoId?: string | null;
   lastMessage: string | null;
   lastActivity: string;
   unread: number;

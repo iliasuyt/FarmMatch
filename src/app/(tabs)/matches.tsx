@@ -60,7 +60,7 @@ export default function MatchesScreen() {
             <Pressable key={match.id} accessibilityRole="button"
               onPress={() => router.push({ pathname: '/chat/[id]', params: { id: match.id } })}
               style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-              <AnimalImage photo={match.photo} style={styles.image} />
+              <AnimalImage photo={match.photo} selection={match.coverPhotoId ? { id: match.coverPhotoId } : undefined} style={styles.image} />
               <View style={styles.copy}>
                 <Text style={styles.title}>{match.animalName} · {match.farmName}</Text>
                 <Text style={styles.meta} numberOfLines={2}>{match.lastMessage ?? 'Nieuw gesprek'}</Text>

@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import type { ImageURISource } from 'react-native';
 
-import { ApiError, apiRequest, type RequestOptions } from '../services/api';
+import { ApiError, animalPhotoSource, apiRequest, type RequestOptions } from '../services/api';
 import type { Profile, ProfileInput, Session } from '../types/account';
 
 type AuthValue = {
@@ -10,12 +11,13 @@ type AuthValue = {
   updateProfile: (profile: ProfileInput) => Promise<Profile>;
   logout: () => void;
   request: <T>(path: string, options?: RequestOptions) => Promise<T>;
+  photoSource: (id: string) => ImageURISource | undefined;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<(Session & { imageSession: string }) | null>(null);
   const token = session?.token;
 
   const request = useCallback(async <T,>(path: string, options?: RequestOptions) => {
@@ -31,7 +33,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function login(email: string, password: string) {
     const result = await apiRequest<Session>('/auth/login', undefined, { method: 'POST', body: { email, password } });
-    setSession(result);
+    // Native image cache entries must not be shared between sessions.
+    setSession({ ...result, imageSession: `${Date.now()}-${Math.random().toString(36).slice(2)}` });
   }
 
   async function register(profile: ProfileInput, password: string) {
@@ -51,7 +54,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user: session?.user ?? null, login, register, updateProfile, logout, request }}>
+    <AuthContext.Provider value={{
+      user: session?.user ?? null, login, register, updateProfile, logout, request,
+      photoSource: (id) => session ? animalPhotoSource(id, session.token, session.imageSession) : undefined,
+    }}>
       {children}
     </AuthContext.Provider>
   );
