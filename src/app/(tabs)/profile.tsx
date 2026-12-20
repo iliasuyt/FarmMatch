@@ -24,7 +24,7 @@ export default function ProfileScreen() {
   async function save() {
     if (!draft || busy) return;
     if (!validProfile(draft)) {
-      setError('Vul alle gegevens in en gebruik een @example.test-adres en controleer je regio.');
+      setError('Vul alle gegevens in en controleer je e-mailadres en regio.');
       return;
     }
     setBusy(true);
@@ -67,7 +67,7 @@ export default function ProfileScreen() {
               <View style={styles.identityCopy}>
                 <Text accessibilityRole="header" style={styles.title}>{user.name}</Text>
                 <Text style={styles.copy}>{user.farmName}</Text>
-                <Text style={styles.copy}>{user.location} · {user.region}</Text>
+                <Text style={styles.copy}>{[user.location, user.region].filter(Boolean).join(' · ') || 'Locatie nog niet ingevuld'}</Text>
               </View>
             </View>
             <Text style={styles.copy}>Eigen dieren · {ownAnimals.length}</Text>

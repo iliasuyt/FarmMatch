@@ -89,7 +89,7 @@ export default function AnimalDetailsScreen() {
       )}
       <View style={styles.section}>
         <Text accessibilityRole="header" style={styles.sectionTitle}>{animal.farmName}</Text>
-        <Text style={styles.copy}>{animal.location} · {animal.region}</Text>
+        <Text style={styles.copy}>{[animal.location, animal.region].filter(Boolean).join(' · ') || 'Locatie nog niet ingevuld'}</Text>
         <Text style={styles.value}>{animal.purpose}</Text>
         <Text style={styles.copy}>{purposeDescriptions[animal.purpose]}</Text>
         {isOwn && <Text style={styles.muted}>{animal.status === 'active' ? 'Actief' : 'Concept'}</Text>}

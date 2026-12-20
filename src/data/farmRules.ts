@@ -6,6 +6,7 @@ export type ReviewAction = 'like' | 'skip';
 type Review = { profileId: string; animalId: string; action: ReviewAction };
 
 export type FarmData = {
+  seedVersion?: number;
   profiles: Profile[];
   animals: OwnedAnimal[];
   reviews: Review[];

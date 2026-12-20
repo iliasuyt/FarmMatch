@@ -1,7 +1,5 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Text } from 'react-native';
-import { colors } from '../constants/theme';
 
 import AppHeader from '../components/AppHeader';
 import ActionButton from '../components/ActionButton';
@@ -10,7 +8,6 @@ import RequestStatus from '../components/RequestStatus';
 import ScreenContent from '../components/ScreenContent';
 import ScreenHeading from '../components/ScreenHeading';
 import { useFarmMatch } from '../context/FarmMatchContext';
-import { demoCode } from '../data/demoData';
 import { errorMessage } from '../services/errorMessage';
 import type { ProfileInput } from '../types/account';
 
@@ -26,7 +23,7 @@ export default function RegisterScreen() {
   async function submit() {
     if (busy) return;
     if (!validProfile(profile)) {
-      setError('Vul alle gegevens in, kies een provincie of gewest en geef een fictief @example.test-adres op.');
+      setError('Vul alle gegevens in, kies een provincie of gewest en geef een geldig e-mailadres op.');
       return;
     }
     setBusy(true);
@@ -47,7 +44,6 @@ export default function RegisterScreen() {
       <ScreenContent bottomSafeArea>
         <ScreenHeading title="Account aanmaken" />
         <ProfileFields value={profile} onChange={setProfile} />
-        <Text style={{ color: colors.primary, fontSize: 16 }}>Gebruik fictieve gegevens. Je logt in met de democode {demoCode}.</Text>
         <RequestStatus error={error} />
         <ActionButton label={busy ? 'Account aanmaken…' : 'Registreren'} disabled={busy} onPress={submit} />
         <ActionButton label="Naar inloggen" disabled={busy} onPress={() => {

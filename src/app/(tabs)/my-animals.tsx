@@ -14,7 +14,7 @@ import type { Animal } from '../../types/animal';
 
 export default function MyAnimalsScreen() {
   const router = useRouter();
-  const { ownAnimals, ownStatus, setOwnStatus, removeAnimal, stats } = useFarmMatch();
+  const { ownAnimals, ownStatus, setOwnStatus, updateAnimal, removeAnimal, stats } = useFarmMatch();
   const active = ownAnimals.filter((animal) => animal.status === 'active');
   const drafts = ownAnimals.filter((animal) => animal.status === 'draft');
   const animals = ownStatus === 'active' ? active : drafts;
@@ -72,6 +72,11 @@ export default function MyAnimalsScreen() {
               onPress={() => router.push({ pathname: '/animal/edit/[id]', params: { id: animal.id, from: 'my-animals' } })}
               secondary
             />
+            {animal.status === 'draft' && (
+              <ActionButton label="Publiceren" accessibilityLabel={`Publiceer ${animal.name}`}
+                onPress={() => void updateAnimal(animal.id, { status: 'active' })
+                  .catch((error) => Alert.alert('Publiceren mislukt', errorMessage(error)))} />
+            )}
             <ActionButton
               label="Verwijder"
               accessibilityLabel={`Verwijder ${animal.name}`}

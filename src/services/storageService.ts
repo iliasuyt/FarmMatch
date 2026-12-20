@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { demoData } from '../data/demoData';
+import { addMissingDemoData, demoData } from '../data/demoData';
 import type { FarmData } from '../data/farmRules';
 
 const key = 'farmmatch:local:v1';
@@ -18,7 +18,9 @@ export async function loadFarm(): Promise<FarmData> {
     || !data.filters || typeof data.filters !== 'object' || Array.isArray(data.filters)) {
     throw new Error('De bewaarde FarmMatch-gegevens zijn onleesbaar.');
   }
-  return data;
+  const updated = addMissingDemoData(data);
+  if (updated !== data) await saveFarm(updated);
+  return updated;
 }
 
 export async function saveFarm(data: FarmData) {

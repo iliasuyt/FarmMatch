@@ -11,7 +11,7 @@ export default function AnimalCard({ animal }: { animal: Animal }) {
         style={styles.image} label={`Afbeelding van ${animal.name}`} />
       <View style={styles.info}>
         <Text accessibilityRole="header" style={styles.name}>{animal.name}</Text>
-        <Text style={styles.subtitle}>{animal.breed} · {animal.sex} · {animal.age} jaar · {animal.location}</Text>
+        <Text style={styles.subtitle}>{animal.breed} · {animal.sex} · {animal.age} jaar{animal.location ? ` · ${animal.location}` : ''}</Text>
       </View>
     </View>
   );

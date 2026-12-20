@@ -10,7 +10,6 @@ import ScreenContent from '../components/ScreenContent';
 import ScreenHeading from '../components/ScreenHeading';
 import { colors } from '../constants/theme';
 import { useFarmMatch } from '../context/FarmMatchContext';
-import { demoCode, demoEmails } from '../data/demoData';
 import { errorMessage } from '../services/errorMessage';
 
 export default function LoginScreen() {
@@ -18,18 +17,20 @@ export default function LoginScreen() {
   const { registered } = useLocalSearchParams<{ registered?: string }>();
   const { login } = useFarmMatch();
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  function submit() {
-    if (!email.trim() || !code) {
-      setError('Vul je demo-e-mailadres en democode in.');
-      return;
-    }
+  async function submit() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
     try {
-      login(email, code);
+      await login(email, password);
     } catch (problem) {
       setError(errorMessage(problem));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -39,14 +40,13 @@ export default function LoginScreen() {
       <ScreenContent bottomSafeArea>
         <ScreenHeading category="FARMMATCH" title="Inloggen" />
         {registered && <Text style={styles.message}>Je account is aangemaakt. Je kunt nu inloggen.</Text>}
-        <Text style={styles.message}>{demoEmails.join(' of ')} · democode {demoCode}</Text>
-        <InputField label="Demo-e-mailadres" value={email} onChangeText={setEmail} autoCapitalize="none"
-          keyboardType="email-address" maxLength={254} />
-        <InputField label="Democode" value={code} onChangeText={setCode}
-          autoCapitalize="none" maxLength={30} onSubmitEditing={submit} />
+        <InputField label="E-mailadres" value={email} onChangeText={setEmail} autoCapitalize="none"
+          keyboardType="email-address" maxLength={254} editable={!busy} />
+        <InputField label="Wachtwoord" value={password} onChangeText={setPassword} secureTextEntry
+          autoCapitalize="none" autoComplete="off" editable={!busy} onSubmitEditing={submit} />
         <RequestStatus error={error} />
-        <ActionButton label="Inloggen" onPress={submit} />
-        <ActionButton label="Maak een account" onPress={() => router.push('/register')} secondary />
+        <ActionButton label="Inloggen" onPress={submit} disabled={busy} />
+        <ActionButton label="Maak een account" disabled={busy} onPress={() => router.push('/register')} secondary />
       </ScreenContent>
     </>
   );

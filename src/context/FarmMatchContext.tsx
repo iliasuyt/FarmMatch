@@ -2,8 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Alert } from 'react-native';
 
 import { defaultFilters } from '../data/animalOptions';
-import { demoCode, demoEmailPattern } from '../data/demoData';
 import { animalStatistics, matchSummaries, recordReview, visibleAnimals, type FarmData, type ReviewAction } from '../data/farmRules';
+import { normalizeEmail, validEmail } from '../data/profileRules';
 import { errorMessage } from '../services/errorMessage';
 import { loadFarm, saveFarm } from '../services/storageService';
 import type { ProfileInput } from '../types/account';
@@ -66,19 +66,35 @@ function useFarmData() {
   const stats = data ? animalStatistics(data, userId, new Date()) : { receivedInterests: 0, newMatchesThisMonth: 0 };
 
   function checkedProfile(input: ProfileInput, profiles: FarmData['profiles'], id: string) {
-    const email = input.email.trim().toLowerCase();
-    if (!demoEmailPattern.test(email)) throw new Error('Gebruik een fictief e-mailadres dat eindigt op @example.test.');
-    if (profiles.some((profile) => profile.id !== id && profile.email === email)) {
-      throw new Error('Dit demo-e-mailadres is al in gebruik.');
+    const email = normalizeEmail(input.email);
+    if (!validEmail(email)) throw new Error('Vul een geldig e-mailadres in.');
+    if (profiles.some((profile) => profile.id !== id && normalizeEmail(profile.email) === email)) {
+      throw new Error('Dit e-mailadres is al in gebruik.');
     }
     return { ...input, email, id, name: input.name.trim(), farmName: input.farmName.trim(), location: input.location.trim() };
   }
 
-  function login(email: string, code: string) {
-    const profile = current.current?.profiles.find((item) => item.email === email.trim().toLowerCase());
-    if (!profile || code.trim() !== demoCode) throw new Error('Het demo-e-mailadres of de democode klopt niet.');
+  async function login(address: string, password: string) {
+    const email = normalizeEmail(address);
+    if (!validEmail(email)) throw new Error('Vul een geldig e-mailadres in.');
+    if (!password.trim()) throw new Error('Vul je wachtwoord in.');
+
+    let profileId = '';
+    await change((previous) => {
+      const existing = previous.profiles.find((profile) => normalizeEmail(profile.email) === email);
+      if (existing) {
+        profileId = existing.id;
+        return previous;
+      }
+      profileId = makeId();
+      const profile = {
+        id: profileId, email, name: email.split('@')[0].slice(0, 100),
+        farmName: 'Mijn hoeve', location: '', region: '', searchRegion: null,
+      };
+      return { ...previous, profiles: [...previous.profiles, profile] };
+    });
     setOwnStatus('active');
-    setUserId(profile.id);
+    setUserId(profileId);
   }
 
   function register(input: ProfileInput) {
@@ -111,14 +127,14 @@ function useFarmData() {
     setOwnStatus(input.status);
   }
 
-  async function updateAnimal(id: string, input: AnimalInput) {
+  async function updateAnimal(id: string, input: Partial<AnimalInput>) {
     await change((previous) => {
       if (!previous.animals.some((animal) => animal.id === id && animal.ownerId === userId && !animal.removed)) {
         throw new Error('Dit dier is niet beschikbaar.');
       }
       return { ...previous, animals: previous.animals.map((animal) => animal.id === id ? { ...animal, ...input } : animal) };
     });
-    setOwnStatus(input.status);
+    if (input.status) setOwnStatus(input.status);
   }
 
   function removeAnimal(id: string) {
