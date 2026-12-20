@@ -1,6 +1,6 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ActionButton from '../../components/ActionButton';
@@ -26,7 +26,7 @@ function ChatScreen({ id }: { id: string }) {
   const [sendError, setSendError] = useState('');
   const [readError, setReadError] = useState('');
   const sendingRequest = useRef(false);
-  const list = useRef<ScrollView>(null);
+  const list = useRef<ScrollViewInstance>(null);
 
   const markLatestRead = useCallback(() => {
     if (lastUnread === undefined) return;
@@ -53,7 +53,7 @@ function ChatScreen({ id }: { id: string }) {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior="padding">
+    <KeyboardAvoidingView style={styles.screen} behavior="padding" enabled={Platform.OS === 'ios'}>
       <SafeAreaView style={styles.screen}>
         <View style={styles.header}>
           <BackButton fallback="/matches" />

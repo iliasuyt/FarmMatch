@@ -6,14 +6,17 @@ FarmMatch is een mobiele demo voor veehouders die runderen zoeken voor fokkerij,
 
 ## Starten
 
-Gebruik Node.js 24 LTS met npm en Expo Go dat Expo SDK 57 ondersteunt. Open een terminal in de projectmap met `package.json`.
+Gebruik Node.js 24 LTS met npm en Expo Go voor Expo SDK 58. Start de Android-emulator in Android Studio en verbind je laptop en iPhone met hetzelfde lokale netwerk. Voer vanuit de map met `package.json` uit.
 
 ```sh
-npm install
-npx expo start
+npm ci
+npx expo login
+npx expo start --go --lan --port 8083
 ```
 
-Open de QR-code met Expo Go op een Android-toestel op hetzelfde lokale netwerk. Voor een reeds gestarte Android-emulator druk je op `a`. Op iOS kun je met een compatibele Expo Go-versie de QR-code via de camera openen. Voor de eerste installatie heb je internet nodig. Expo serveert de app tijdens ontwikkeling. De appgegevens worden rechtstreeks op het toestel opgeslagen.
+Meld je op je iPhone in Expo Go aan met hetzelfde Expo-account als in de terminal. Druk op `a` om FarmMatch op de emulator te openen. Scan de QR-code uit dezelfde terminal met de Camera-app op je iPhone en open de link in Expo Go. Geef Expo Go toegang tot het lokale netwerk als iOS daarom vraagt.
+
+Laat de terminal open terwijl je op beide toestellen test. Elk toestel bewaart zijn eigen FarmMatch-gegevens. Het Expo-account staat los van de fictieve accounts waarmee je in FarmMatch aanmeldt.
 
 ## Demo met twee accounts
 

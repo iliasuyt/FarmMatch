@@ -26,7 +26,6 @@ function TabIcon({ name, color, focused }: TabIconProps) {
 export default function TabLayout() {
   return (
     <Tabs
-      initialRouteName="index"
       screenOptions={{
         header: () => <AppHeader />,
         sceneStyle: styles.scene,
