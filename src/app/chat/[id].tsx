@@ -1,6 +1,6 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ActionButton from '../../components/ActionButton';
@@ -8,9 +8,8 @@ import BackButton from '../../components/BackButton';
 import EmptyState from '../../components/EmptyState';
 import RequestStatus from '../../components/RequestStatus';
 import { colors, radius, spacing } from '../../constants/theme';
-import { useAuth } from '../../context/AuthContext';
-import { errorMessage } from '../../services/api';
-import type { Match, Message } from '../../types/conversation';
+import { useFarmMatch } from '../../context/FarmMatchContext';
+import { errorMessage } from '../../services/errorMessage';
 
 export default function ChatRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -18,62 +17,33 @@ export default function ChatRoute() {
 }
 
 function ChatScreen({ id }: { id: string }) {
-  const { user, request } = useAuth();
-  const path = `/matches/${encodeURIComponent(id)}`;
-  const [match, setMatch] = useState<Match | null>(null);
-  const [messages, setMessages] = useState<Message[]>([]);
+  const { user, matches, messagesFor, sendMessage, markRead } = useFarmMatch();
+  const match = matches.find((item) => item.id === id);
+  const messages = messagesFor(id);
+  const lastUnread = messages.filter((message) => message.senderId !== user?.id && !message.read).at(-1)?.id;
   const [draft, setDraft] = useState('');
-  const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
   const [sendError, setSendError] = useState('');
-  const [attempt, setAttempt] = useState(0);
+  const [readError, setReadError] = useState('');
   const sendingRequest = useRef(false);
   const list = useRef<ScrollView>(null);
 
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError('');
-
-    async function load() {
-      try {
-        const [summary, received] = await Promise.all([
-          request<Match>(path),
-          request<Message[]>(path + '/messages'),
-        ]);
-        if (!active) return;
-        setMatch(summary);
-        setMessages(received);
-        const last = received[received.length - 1];
-        if (last) {
-          await request<void>(path + '/read', { method: 'POST', body: { throughId: last.id } });
-        }
-      } catch (problem) {
-        if (active) setError(errorMessage(problem));
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
-    void load();
-    return () => { active = false; };
-  }, [path, request, attempt]);
-
-  function refresh() {
-    setAttempt((value) => value + 1);
-  }
+  const markLatestRead = useCallback(() => {
+    if (lastUnread === undefined) return;
+    setReadError('');
+    void markRead(id, lastUnread).catch((problem) => setReadError(errorMessage(problem)));
+  }, [id, lastUnread, markRead]);
+  useFocusEffect(markLatestRead);
 
   async function send() {
     const body = draft.trim();
-    if (!body || sendingRequest.current || loading || !match) return;
+    if (!body || sendingRequest.current || !match) return;
     sendingRequest.current = true;
     setSending(true);
     setSendError('');
     try {
-      await request<void>(path + '/messages', { method: 'POST', body: { body } });
+      await sendMessage(id, body);
       setDraft('');
-      refresh();
     } catch (problem) {
       setSendError(errorMessage(problem));
     } finally {
@@ -83,17 +53,13 @@ function ChatScreen({ id }: { id: string }) {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={styles.screen} behavior="padding">
       <SafeAreaView style={styles.screen}>
         <View style={styles.header}>
           <BackButton fallback="/matches" />
           <Text accessibilityRole="header" style={styles.title}>{match?.farmName ?? 'Gesprek'}</Text>
-          {match && (
-            <ActionButton label="Vernieuw" accessibilityLabel="Berichten vernieuwen"
-              onPress={refresh} disabled={loading || sending} secondary />
-          )}
         </View>
-        <RequestStatus loading={loading} error={error} onRetry={refresh} />
+        <RequestStatus error={readError} onRetry={markLatestRead} />
         <ScrollView
           ref={list}
           style={styles.screen}
@@ -101,7 +67,9 @@ function ChatScreen({ id }: { id: string }) {
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}
         >
-          {!loading && !error && match && !messages.length && (
+          {!match && <EmptyState icon={{ android: 'chat', ios: 'bubble.left' }}
+            title="Gesprek niet beschikbaar." description="Ga terug naar je matches." />}
+          {match && !messages.length && (
             <EmptyState icon={{ android: 'chat', ios: 'bubble.left' }}
               title="Nog geen berichten." description="Stuur een eerste bericht om het gesprek te starten." />
           )}
@@ -126,7 +94,7 @@ function ChatScreen({ id }: { id: string }) {
                 placeholderTextColor={colors.secondaryText} value={draft} onChangeText={setDraft}
                 maxLength={1000} multiline editable={!sending} style={styles.input} />
               <ActionButton label={sending ? 'Verzenden…' : 'Verstuur'} onPress={send}
-                disabled={sending || loading || !draft.trim()} />
+                disabled={sending || !draft.trim()} />
             </View>
           </View>
         )}

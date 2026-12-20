@@ -1,53 +1,44 @@
 # FarmMatch
 
-FarmMatch helpt veehouders runderen te vinden voor fokkerij, aankoop of verkoop. Bij wederzijdse interesse kunnen ze een tekstgesprek starten.
+FarmMatch is een mobiele demo voor veehouders die runderen zoeken voor fokkerij, aankoop of verkoop. Twee fictieve gebruikers kunnen op één toestel wederzijdse interesse tonen en een tekstgesprek voeren.
 
-**Groep:** de groepsvermelding staat in de indienings-README. Eén familienaam moet nog worden aangevuld.
+**Groep:** de groepsvermelding staat in de indienings-README.
 
-## Benodigdheden
+## Starten
 
-- Node.js 24 LTS met npm.
-- JDK 21 en Apache Maven 3.9 of nieuwer. Controleer met `mvn -version` welke Java-versie Maven gebruikt.
-- Android Studio met Android SDK, een gestarte Android-emulator en Expo Go voor Expo SDK 57 op de emulator.
-- Internet voor de eerste installatie van de npm- en Maven-pakketten.
+Gebruik Node.js 24 LTS met npm en Expo Go dat Expo SDK 57 ondersteunt. Open een terminal in de projectmap met `package.json`.
 
-## Starten op de Android-emulator
-
-Open twee terminals in de projectmap. Start de backend in terminal 1.
-
-```powershell
-cd backend
-mvn spring-boot:run
-```
-
-Wacht tot de backend op poort 8080 draait. Start daarna Expo in terminal 2 vanuit de projectmap.
-
-```powershell
+```sh
 npm install
-npx expo start --localhost
+npx expo start
 ```
 
-Druk op `a` wanneer Expo gestart is. De emulator bereikt de lokale API via `http://10.0.2.2:8080/api`. Zorg dat poort 8080 vrij is.
+Open de QR-code met Expo Go op een Android-toestel op hetzelfde lokale netwerk. Voor een reeds gestarte Android-emulator druk je op `a`. Op iOS kun je met een compatibele Expo Go-versie de QR-code via de camera openen. Voor de eerste installatie heb je internet nodig. Expo serveert de app tijdens ontwikkeling. De appgegevens worden rechtstreeks op het toestel opgeslagen.
 
 ## Demo met twee accounts
 
-Maak in de app twee fictieve accounts en per account een actief dier aan. Of voer in PowerShell vanuit de projectmap `& .\backend\demo.ps1` uit nadat de backend gestart is. Het script maakt twee fictieve accounts met elk een actief dier aan en toont de inloggegevens.
+| Account | E-mailadres | Democode |
+| --- | --- | --- |
+| Noor Demo · Hoeve De Linde | `demo-a@example.test` | `farmmatch` |
+| Sam Demo · Hoeve Het Veld | `demo-b@example.test` | `farmmatch` |
 
-1. Bij **Mijn dieren** kun je een dier toevoegen of bewerken. Vul naam, leeftijd, gewicht en gezondheidsstatus in, kies een ras, laat de standaardillustratie staan en sla het dier actief op.
-2. Bekijk het dier vanuit het andere account in **Ontdek**. Probeer de filters en toon met beide accounts interesse in elkaars dier. Swipe naar rechts voor interesse en naar links om over te slaan.
-3. Open de wederzijdse match en verstuur een bericht. Sluit op Android zo nodig eerst het toetsenbord om **Verstuur** te bereiken. Bekijk het ongelezen bericht vanuit het andere account.
+1. Meld aan als Noor. Open Bella in **Ontdek** en toon interesse. Je kunt vanuit de kaart ook naar rechts swipen voor interesse of naar links om over te slaan.
+2. Meld af in **Mijn profiel**. Meld aan als Sam en toon interesse in Bruno. De wederzijdse match verschijnt op het tabblad **Matches**.
+3. Open de match, verstuur een bericht en wissel terug naar Noor om het te lezen en te beantwoorden. Bekijk ontvangen interesses en matches van deze maand bij **Mijn dieren**.
+4. Maak via **Mijn dieren** een concept aan, sla het opnieuw als actief dier op en bekijk het vanuit het andere account. Gebruik bij registratie fictieve gegevens met een adres dat eindigt op `@example.test`.
 
 ## Wat werkt
 
-- Registreren, inloggen, afmelden en profiel en standaardzoekregio aanpassen.
-- Dieren ontdekken, details bekijken, filteren, swipen, interesse tonen en overslaan.
-- Dieren aanmaken, bewerken en verwijderen met een rasillustratie, als actief dier of als concept.
-- Wederzijdse matches, tekstgesprekken, ongelezen berichten en activiteitsstatistieken.
+- Fictieve profielen registreren, lokaal aanmelden en afmelden, profiel en standaardzoekregio aanpassen.
+- Runderen aanmaken, bewerken, verwijderen en publiceren als actief dier of bewaren als concept. Elk rund heeft een rasillustratie.
+- Ontdekken, dierdetails bekijken, swipen en filteren op ras, leeftijd, regio, geslacht en doel.
+- Per dier interesse tonen of overslaan, wederzijdse matches vormen, lokaal chatten, ongelezen berichten weergeven en activiteitsstatistieken bekijken.
 
-De mobiele app gebruikt React Native, Expo Router, TypeScript, Fetch en AsyncStorage. Spring Boot en Spring Security verzorgen de API. Bij bovenstaande start bewaart H2 accounts, dieren, beoordelingen, matches, berichten en fotoreferenties onder `backend/data`. Eventuele eigen fotobestanden staan in `backend/data/photos`. Na een backendherstart meld je opnieuw aan. De lokale filters blijven per account op het toestel beschikbaar.
+React Native en Expo Router verzorgen de schermen en navigatie. Een gedeelde Context laadt de fictieve startgegevens bij de eerste start. AsyncStorage bewaart wijzigingen aan profielen, dieren, filters, likes, matches en berichten. Na het volledig sluiten van de app meld je opnieuw aan om de gegevens te bekijken.
 
-## Bekende beperkingen
+## Grenzen van deze versie
 
-- Eigen foto's werken gedeeltelijk op Android. De systeemfotokiezer en miniaturen zijn getest. Opslaan met geselecteerde bestanden mislukte in de praktijktest. Bij het ophalen van eigen foto's kreeg Android HTTP 401 en verscheen de rasillustratie.
-- Het Android-toetsenbord kan in chat de invoerbalk en verzendknop bedekken. Sluit het toetsenbord om het getypte bericht te versturen.
-- De zoekfilter gebruikt provincie of gewest. Chat ondersteunt tekstberichten.
+- Aanmelding is een lokale demoselectie met een gedeelde code. Gebruik uitsluitend fictieve gegevens. Echte authenticatie, online communicatie, accountsynchronisatie en pushmeldingen tussen toestellen vallen buiten deze versie.
+- Fase 1 voorzag een backend, gebruikerscommunicatie en eigen dierfoto’s. De lokale uitvoering bewaart alle gegevens en tekstgesprekken op één toestel en gebruikt meegeleverde rasillustraties. Chat ondersteunt tekstberichten.
+- De filters werken met provincies en gewesten. De kilometerstraal uit het ontwerp van fase 2 is niet geïmplementeerd.
+- Gegevens uit de vroegere Spring Boot-versie worden niet geïmporteerd. De demo start met eigen fictieve gegevens.

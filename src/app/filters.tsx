@@ -12,20 +12,13 @@ import { colors, radius, spacing } from '../constants/theme';
 import { useFarmMatch } from '../context/FarmMatchContext';
 import { breeds, defaultFilters, purposeDescriptions, purposes, regions, sexes } from '../data/animalOptions';
 import { filterAnimals, parseAnimalNumber } from '../data/animalRules';
+import { errorMessage } from '../services/errorMessage';
 
 export default function FiltersScreen() {
-  const { loading, loadError, reload } = useFarmMatch();
-  if (loading || loadError) {
-    return <ScreenContent bottomSafeArea>
-      <RequestStatus loading={loading} error={loadError} onRetry={reload} />
-    </ScreenContent>;
-  }
-  return <FilterForm />;
-}
-
-function FilterForm() {
   const router = useRouter();
   const { filters, unreviewedAnimals, applyFilters } = useFarmMatch();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const [draft, setDraft] = useState(filters);
   const [minAge, setMinAge] = useState(filters.minAge?.toString() ?? '');
   const [maxAge, setMaxAge] = useState(filters.maxAge?.toString() ?? '');
@@ -43,15 +36,18 @@ function FilterForm() {
     setMaxAge('');
   }
 
-  function apply() {
-    if (problem) {
-      return;
-    }
-    applyFilters(selected);
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace('/');
+  async function apply() {
+    if (problem || saving) return;
+    setSaving(true);
+    setError('');
+    try {
+      await applyFilters(selected);
+      if (router.canGoBack()) router.back();
+      else router.replace('/');
+    } catch (failure) {
+      setError(errorMessage(failure));
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -60,9 +56,10 @@ function FilterForm() {
       <ActionButton
         label={problem ? 'Controleer je leeftijden' : `Toon ${count} ${count === 1 ? 'dier' : 'dieren'}`}
         onPress={apply}
-        disabled={Boolean(problem)}
+        disabled={saving || Boolean(problem)}
       />
     )}>
+      <RequestStatus error={error} />
       <View style={styles.heading}>
         <View style={styles.headingText}><ScreenHeading title="Zoekfilters" /></View>
         <ActionButton label="Wis filters" onPress={reset} secondary />

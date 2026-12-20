@@ -4,32 +4,25 @@ export type Purpose = 'Fokkerij' | 'Aankoop' | 'Verkoop';
 export type PublicationStatus = 'active' | 'draft';
 export type AnimalPhoto = 'holstein' | 'belgian-blue' | 'jersey' | 'limousin';
 
-export type Animal = {
-  id: string;
+export type AnimalInput = {
   name: string;
   breed: Breed;
   sex: Sex;
   age: number;
   weight: number;
-  milkYield?: number | null;
+  milkYield?: number;
   health: string;
   vaccinated: boolean;
-  father?: string | null;
-  mother?: string | null;
-  description?: string | null;
+  father?: string;
+  mother?: string;
+  description?: string;
   photo: AnimalPhoto;
-  photoIds: string[];
-  ownerId: string;
-  farmName: string;
-  location: string;
-  region: string;
   purpose: Purpose;
   status: PublicationStatus;
 };
 
-export type AnimalInput = Omit<Animal, 'id' | 'ownerId' | 'farmName' | 'location' | 'region' | 'photoIds'>;
-
-export type SelectedPhoto = { id: string } | { uri: string; type: string };
+export type OwnedAnimal = AnimalInput & { id: string; ownerId: string; removed?: boolean };
+export type Animal = OwnedAnimal & { farmName: string; location: string; region: string };
 
 export type AnimalFilters = {
   breed: Breed | null;

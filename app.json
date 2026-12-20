@@ -6,16 +6,6 @@
     "orientation": "portrait",
     "scheme": "farmmatch",
     "platforms": ["android", "ios"],
-    "plugins": [
-      "expo-router",
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "FarmMatch gebruikt alleen de foto's die je zelf kiest voor je dier.",
-          "cameraPermission": false,
-          "microphonePermission": false
-        }
-      ]
-    ]
+    "plugins": ["expo-router"]
   }
 }

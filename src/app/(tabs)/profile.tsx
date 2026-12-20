@@ -8,15 +8,13 @@ import RequestStatus from '../../components/RequestStatus';
 import ScreenContent from '../../components/ScreenContent';
 import ScreenHeading from '../../components/ScreenHeading';
 import { colors, radius, spacing } from '../../constants/theme';
-import { useAuth } from '../../context/AuthContext';
 import { useFarmMatch } from '../../context/FarmMatchContext';
 import { regions } from '../../data/animalOptions';
-import { errorMessage } from '../../services/api';
+import { errorMessage } from '../../services/errorMessage';
 import type { ProfileInput } from '../../types/account';
 
 export default function ProfileScreen() {
-  const { user, updateProfile, logout } = useAuth();
-  const { ownAnimals, filters, applyFilters, loading, loadError } = useFarmMatch();
+  const { user, updateProfile, logout, ownAnimals } = useFarmMatch();
   const [draft, setDraft] = useState<ProfileInput | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -26,16 +24,13 @@ export default function ProfileScreen() {
   async function save() {
     if (!draft || busy) return;
     if (!validProfile(draft)) {
-      setError('Vul alle gegevens in en controleer je e-mailadres en regio.');
+      setError('Vul alle gegevens in en gebruik een @example.test-adres en controleer je regio.');
       return;
     }
     setBusy(true);
     setError('');
     try {
-      const saved = await updateProfile({ ...draft, email: draft.email.trim() });
-      if (saved.searchRegion !== user?.searchRegion) {
-        applyFilters({ ...filters, region: saved.searchRegion });
-      }
+      await updateProfile(draft);
       setDraft(null);
     } catch (problem) {
       setError(errorMessage(problem));
@@ -75,7 +70,7 @@ export default function ProfileScreen() {
                 <Text style={styles.copy}>{user.location} · {user.region}</Text>
               </View>
             </View>
-            {!loading && !loadError && <Text style={styles.copy}>Eigen dieren · {ownAnimals.length}</Text>}
+            <Text style={styles.copy}>Eigen dieren · {ownAnimals.length}</Text>
           </View>
           <View style={styles.card}>
             <Text accessibilityRole="header" style={styles.title}>Contact en voorkeuren</Text>
@@ -84,7 +79,7 @@ export default function ProfileScreen() {
             <ActionButton label="Profiel bewerken" onPress={() => setDraft({
               name: user.name, farmName: user.farmName, email: user.email,
               location: user.location, region: user.region, searchRegion: user.searchRegion,
-            })} disabled={loading} secondary />
+            })} secondary />
           </View>
         </>
       )}

@@ -1,77 +1,51 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import ActionButton from '../../components/ActionButton';
 import AnimalImage from '../../components/AnimalImage';
 import ChoiceChip from '../../components/ChoiceChip';
 import EmptyState from '../../components/EmptyState';
-import RequestStatus from '../../components/RequestStatus';
 import ScreenContent from '../../components/ScreenContent';
 import ScreenHeading from '../../components/ScreenHeading';
 import { colors, radius, spacing } from '../../constants/theme';
-import { useAuth } from '../../context/AuthContext';
-import { errorMessage } from '../../services/api';
-import type { Match } from '../../types/conversation';
+import { useFarmMatch } from '../../context/FarmMatchContext';
 
 const categories = ['Alle', 'Nieuw', 'In gesprek'] as const;
 
 export default function MatchesScreen() {
-  const { request } = useAuth();
+  const { matches } = useFarmMatch();
   const router = useRouter();
-  const [matches, setMatches] = useState<Match[]>([]);
   const [category, setCategory] = useState<(typeof categories)[number]>('Alle');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    setLoading(true);
-    setError('');
-    request<Match[]>('/matches')
-      .then((result) => { if (active) setMatches(result); })
-      .catch((problem) => { if (active) setError(errorMessage(problem)); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [request, attempt]));
-
   const visible = matches.filter((match) =>
     category === 'Alle' || (category === 'Nieuw' ? match.lastMessage === null : match.lastMessage !== null)
   );
-  const refresh = () => setAttempt((value) => value + 1);
 
   return (
     <ScreenContent>
       <ScreenHeading category="CONTACTEN" title="Jouw matches" />
-      <RequestStatus loading={loading} error={error} onRetry={refresh} />
-      {!loading && !error && (
-        <>
-          <Text style={styles.meta}>{matches.length} {matches.length === 1 ? 'actieve match' : 'actieve matches'}</Text>
-          <View style={styles.filters}>
-            {categories.map((option) => (
-              <ChoiceChip key={option} label={option} selected={category === option} onPress={() => setCategory(option)} />
-            ))}
+      <Text style={styles.meta}>{matches.length} {matches.length === 1 ? 'actieve match' : 'actieve matches'}</Text>
+      <View style={styles.filters}>
+        {categories.map((option) => (
+          <ChoiceChip key={option} label={option} selected={category === option} onPress={() => setCategory(option)} />
+        ))}
+      </View>
+      {visible.length === 0 && <EmptyState icon={{ android: 'favorite', ios: 'heart' }}
+        title={matches.length ? 'Geen matches in deze selectie.' : 'Je hebt nog geen matches.'}
+        description={matches.length ? 'Kies een andere categorie.' : 'Bij wederzijdse interesse verschijnt je match hier.'} />}
+      {visible.map((match) => (
+        <Pressable key={match.id} accessibilityRole="button"
+          accessibilityLabel={`${match.animalName}, ${match.farmName}${match.unread ? `, ${match.unread} ongelezen` : ''}`}
+          onPress={() => router.push({ pathname: '/chat/[id]', params: { id: match.id } })}
+          style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+          <AnimalImage photo={match.photo} style={styles.image} />
+          <View style={styles.copy}>
+            <Text style={styles.title}>{match.animalName} · {match.farmName}</Text>
+            <Text style={styles.meta} numberOfLines={2}>{match.lastMessage ?? 'Nieuw gesprek'}</Text>
+            <Text style={styles.meta}>{new Date(match.lastActivity).toLocaleString('nl-BE', { dateStyle: 'short', timeStyle: 'short' })}</Text>
+            {match.unread > 0 && <Text style={styles.unread}>{match.unread} ongelezen</Text>}
           </View>
-          {visible.length === 0 && <EmptyState icon={{ android: 'favorite', ios: 'heart' }}
-            title={matches.length ? 'Geen matches in deze selectie.' : 'Je hebt nog geen matches.'}
-            description={matches.length ? 'Kies een andere categorie.' : 'Bij wederzijdse interesse verschijnt je match hier.'} />}
-          {visible.map((match) => (
-            <Pressable key={match.id} accessibilityRole="button"
-              onPress={() => router.push({ pathname: '/chat/[id]', params: { id: match.id } })}
-              style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
-              <AnimalImage photo={match.photo} selection={match.coverPhotoId ? { id: match.coverPhotoId } : undefined} style={styles.image} />
-              <View style={styles.copy}>
-                <Text style={styles.title}>{match.animalName} · {match.farmName}</Text>
-                <Text style={styles.meta} numberOfLines={2}>{match.lastMessage ?? 'Nieuw gesprek'}</Text>
-                <Text style={styles.meta}>{new Date(match.lastActivity).toLocaleString('nl-BE', { dateStyle: 'short', timeStyle: 'short' })}</Text>
-                {match.unread > 0 && <Text style={styles.unread}>{match.unread} ongelezen</Text>}
-              </View>
-            </Pressable>
-          ))}
-          <ActionButton label="Matches vernieuwen" onPress={refresh} secondary />
-        </>
-      )}
+        </Pressable>
+      ))}
     </ScreenContent>
   );
 }

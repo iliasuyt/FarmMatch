@@ -1,43 +1,23 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import ActionButton from '../../components/ActionButton';
 import AnimalImage from '../../components/AnimalImage';
 import ChoiceChip from '../../components/ChoiceChip';
 import EmptyState from '../../components/EmptyState';
-import RequestStatus from '../../components/RequestStatus';
 import ScreenContent from '../../components/ScreenContent';
 import ScreenHeading from '../../components/ScreenHeading';
 import { colors, radius, spacing } from '../../constants/theme';
 import { useFarmMatch } from '../../context/FarmMatchContext';
-import { useAuth } from '../../context/AuthContext';
-import { errorMessage } from '../../services/api';
+import { errorMessage } from '../../services/errorMessage';
 import type { Animal } from '../../types/animal';
-
-type AnimalStats = { receivedInterests: number; newMatchesThisMonth: number };
 
 export default function MyAnimalsScreen() {
   const router = useRouter();
-  const { request } = useAuth();
-  const { ownAnimals, ownStatus, setOwnStatus, removeAnimal, loading, loadError, reload } = useFarmMatch();
-  const [stats, setStats] = useState<AnimalStats | null>(null);
-  const [statsError, setStatsError] = useState('');
-  const [statsAttempt, setStatsAttempt] = useState(0);
+  const { ownAnimals, ownStatus, setOwnStatus, removeAnimal, stats } = useFarmMatch();
   const active = ownAnimals.filter((animal) => animal.status === 'active');
   const drafts = ownAnimals.filter((animal) => animal.status === 'draft');
   const animals = ownStatus === 'active' ? active : drafts;
-
-  useFocusEffect(useCallback(() => {
-    if (loading || loadError) return;
-    let active = true;
-    setStatsError('');
-    setStats(null);
-    request<AnimalStats>('/animals/mine/stats')
-      .then((result) => { if (active) setStats(result); })
-      .catch((error) => { if (active) setStatsError(errorMessage(error)); });
-    return () => { active = false; };
-  }, [request, ownAnimals, loading, loadError, statsAttempt]));
 
   function confirmDelete(animal: Animal) {
     Alert.alert('Dier verwijderen?', `Wil je ${animal.name} definitief verwijderen?`, [
@@ -54,7 +34,6 @@ export default function MyAnimalsScreen() {
         <View style={styles.headingText}><ScreenHeading category="BEHEER" title="Mijn dieren" /></View>
         <ActionButton
           label="Voeg toe"
-          disabled={loading || Boolean(loadError)}
           onPress={() => router.push({ pathname: '/animal/add', params: { from: 'my-animals' } })}
         />
       </View>
@@ -62,18 +41,17 @@ export default function MyAnimalsScreen() {
         <ChoiceChip label={`Actief (${active.length})`} selected={ownStatus === 'active'} onPress={() => setOwnStatus('active')} />
         <ChoiceChip label={`Concepten (${drafts.length})`} selected={ownStatus === 'draft'} onPress={() => setOwnStatus('draft')} />
       </View>
-      <RequestStatus loading={loading} error={loadError} onRetry={reload} />
-      {!loading && !loadError && animals.length === 0 && (
+      {animals.length === 0 && (
         <EmptyState
           icon={{ android: 'agriculture', ios: 'house' }}
           title={ownStatus === 'active' ? 'Je hebt geen actieve dieren.' : 'Je hebt geen concepten.'}
           description="Voeg een dier toe of pas de publicatiestatus van een bestaand dier aan."
         />
       )}
-      {!loading && !loadError && animals.map((animal) => (
+      {animals.map((animal) => (
         <View key={animal.id} style={styles.card}>
           <View style={styles.summary}>
-            <AnimalImage photo={animal.photo} selection={animal.photoIds?.[0] ? { id: animal.photoIds[0] } : undefined}
+            <AnimalImage photo={animal.photo}
               style={styles.thumbnail} />
             <View style={styles.summaryText}>
               <Text accessibilityRole="header" style={styles.name}>{animal.name}</Text>
@@ -103,24 +81,19 @@ export default function MyAnimalsScreen() {
           </View>
         </View>
       ))}
-      {!loading && !loadError && (
-        <View style={styles.card}>
-          <Text accessibilityRole="header" style={styles.name}>Activiteit</Text>
-          <RequestStatus loading={!stats && !statsError} error={statsError} onRetry={() => setStatsAttempt((value) => value + 1)} />
-          {stats && (
-            <View style={styles.choices}>
-              <View style={styles.stat}>
-                <Text style={styles.name}>{stats.receivedInterests}</Text>
-                <Text style={styles.meta}>Interesses voor actieve dieren</Text>
-              </View>
-              <View style={styles.stat}>
-                <Text style={styles.name}>{stats.newMatchesThisMonth}</Text>
-                <Text style={styles.meta}>Nieuwe matches deze maand</Text>
-              </View>
-            </View>
-          )}
+      <View style={styles.card}>
+        <Text accessibilityRole="header" style={styles.name}>Activiteit</Text>
+        <View style={styles.choices}>
+          <View style={styles.stat}>
+            <Text style={styles.name}>{stats.receivedInterests}</Text>
+            <Text style={styles.meta}>Interesses voor actieve dieren</Text>
+          </View>
+          <View style={styles.stat}>
+            <Text style={styles.name}>{stats.newMatchesThisMonth}</Text>
+            <Text style={styles.meta}>Nieuwe matches deze maand</Text>
+          </View>
         </View>
-      )}
+      </View>
     </ScreenContent>
   );
 }

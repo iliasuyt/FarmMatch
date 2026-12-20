@@ -8,4 +8,3 @@ export type ProfileInput = {
 };
 
 export type Profile = ProfileInput & { id: string };
-export type Session = { token: string; user: Profile };

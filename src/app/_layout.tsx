@@ -1,16 +1,20 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'react-native';
 
+import RequestStatus from '../components/RequestStatus';
+import ScreenContent from '../components/ScreenContent';
 import BackButton from '../components/BackButton';
 import { colors } from '../constants/theme';
-import { FarmMatchProvider } from '../context/FarmMatchContext';
-import { AuthProvider, useAuth } from '../context/AuthContext';
+import { FarmMatchProvider, useFarmMatch } from '../context/FarmMatchContext';
 
 function RootNavigator() {
-  const { user } = useAuth();
+  const { user, loading, loadError, retryLoad } = useFarmMatch();
+  if (loading || loadError) {
+    return <ScreenContent bottomSafeArea><RequestStatus loading={loading} error={loadError} onRetry={retryLoad} /></ScreenContent>;
+  }
 
   return (
-    <FarmMatchProvider key={user?.id ?? 'guest'}>
+    <>
       <StatusBar barStyle="dark-content" />
       <Stack screenOptions={{
         headerBackVisible: false,
@@ -32,10 +36,10 @@ function RootNavigator() {
           <Stack.Screen name="register" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
-    </FarmMatchProvider>
+    </>
   );
 }
 
 export default function RootLayout() {
-  return <AuthProvider><RootNavigator /></AuthProvider>;
+  return <FarmMatchProvider><RootNavigator /></FarmMatchProvider>;
 }

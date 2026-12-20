@@ -5,10 +5,9 @@ import type { Animal } from '../types/animal';
 import AnimalImage from './AnimalImage';
 
 export default function AnimalCard({ animal }: { animal: Animal }) {
-  const cover = animal.photoIds?.[0];
   return (
     <View style={styles.card}>
-      <AnimalImage photo={animal.photo} selection={cover ? { id: cover } : undefined}
+      <AnimalImage photo={animal.photo}
         style={styles.image} label={`Afbeelding van ${animal.name}`} />
       <View style={styles.info}>
         <Text accessibilityRole="header" style={styles.name}>{animal.name}</Text>

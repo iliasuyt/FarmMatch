@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import ActionButton from '../../components/ActionButton';
 import AnimalImage from '../../components/AnimalImage';
@@ -10,65 +10,16 @@ import ScreenContent from '../../components/ScreenContent';
 import ScreenHeading from '../../components/ScreenHeading';
 import { colors, radius, spacing } from '../../constants/theme';
 import { useFarmMatch } from '../../context/FarmMatchContext';
-import { useAuth } from '../../context/AuthContext';
 import { purposeDescriptions } from '../../data/animalOptions';
-import { ApiError, errorMessage } from '../../services/api';
-import type { Animal } from '../../types/animal';
-
-function PhotoGallery({ animal }: { animal: Animal }) {
-  const [page, setPage] = useState(0);
-  const [width, setWidth] = useState(0);
-  const photos = animal.photoIds ?? [];
-
-  if (photos.length <= 1) {
-    return <AnimalImage photo={animal.photo} selection={photos[0] ? { id: photos[0] } : undefined}
-      style={styles.image} label={`Afbeelding van ${animal.name}`} />;
-  }
-
-  return (
-    <View style={styles.gallery} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-      {width > 0 && (
-        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}
-          onMomentumScrollEnd={(event) => {
-            const { contentOffset, layoutMeasurement } = event.nativeEvent;
-            const next = Math.round(contentOffset.x / layoutMeasurement.width);
-            setPage(Math.max(0, Math.min(photos.length - 1, next)));
-          }}>
-          {photos.map((id, index) => (
-            <AnimalImage key={id} photo={animal.photo} selection={{ id }} style={[styles.image, { width }]}
-              label={`Foto ${index + 1} van ${photos.length} van ${animal.name}`} />
-          ))}
-        </ScrollView>
-      )}
-      <Text style={styles.galleryCount} accessibilityLiveRegion="polite">{page + 1}/{photos.length} foto’s</Text>
-    </View>
-  );
-}
+import { errorMessage } from '../../services/errorMessage';
 
 export default function AnimalDetailsScreen() {
   const router = useRouter();
   const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
-  const { user, request } = useAuth();
-  const { unreviewedAnimals, reviewAnimal } = useFarmMatch();
-  const [animal, setAnimal] = useState<Animal | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { user, animals, unreviewedAnimals, reviewAnimal } = useFarmMatch();
+  const animal = animals.find((item) => item.id === id);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [reviewError, setReviewError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError('');
-    setAnimal(null);
-    request<Animal>(`/animals/${encodeURIComponent(id)}`)
-      .then((result) => { if (active) setAnimal(result); })
-      .catch((problem) => {
-        if (active && !(problem instanceof ApiError && problem.status === 404)) setError(errorMessage(problem));
-      }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [id, request, attempt]);
 
   async function review(action: 'like' | 'skip') {
     if (busy) return;
@@ -86,12 +37,6 @@ export default function AnimalDetailsScreen() {
     } finally {
       setBusy(false);
     }
-  }
-
-  if (loading || error) {
-    return <ScreenContent bottomSafeArea>
-      <RequestStatus loading={loading} error={error} onRetry={() => setAttempt((value) => value + 1)} />
-    </ScreenContent>;
   }
 
   if (!animal) {
@@ -119,7 +64,7 @@ export default function AnimalDetailsScreen() {
 
   return (
     <ScreenContent bottomSafeArea>
-      <PhotoGallery key={animal.id} animal={animal} />
+      <AnimalImage photo={animal.photo} style={styles.image} label={`Afbeelding van ${animal.name}`} />
       <ScreenHeading title={animal.name} />
       <Text style={styles.intro}>{animal.breed} · {animal.sex}</Text>
       <View style={styles.metrics}>
@@ -161,8 +106,6 @@ export default function AnimalDetailsScreen() {
 }
 
 const styles = StyleSheet.create({
-  gallery: { width: '100%', gap: spacing.small },
-  galleryCount: { color: colors.secondaryText, textAlign: 'center', fontSize: 15 },
   image: {
     width: '100%', aspectRatio: 640 / 587, maxHeight: 300, borderRadius: radius.large,
     backgroundColor: colors.accent, overlayColor: colors.background,
